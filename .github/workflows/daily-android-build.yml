@@ -1,0 +1,78 @@
+name: Daily Android build
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+      timezone: "America/Los_Angeles"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check out default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Bump branch version code by 10
+        id: branch_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_code=$(awk -F= '$1 == "androidVersionCode" { print $2 }' gradle.properties)
+          if [[ ! "$current_code" =~ ^[0-9]+$ ]]; then
+            echo "androidVersionCode must be a positive integer" >&2
+            exit 1
+          fi
+          branch_code=$((current_code + 10))
+          sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          git commit -m "ci: bump Android version code to $branch_code"
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          echo "branch_code=$branch_code" >> "$GITHUB_OUTPUT"
+
+      - name: Create tag-only version commit
+        id: tag_version
+        env:
+          BRANCH_CODE: ${{ steps.branch_version.outputs.branch_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_code=$((BRANCH_CODE + 1))
+          git checkout --detach HEAD
+          sed -i "s/^androidVersionCode=.*/androidVersionCode=$tag_code/" gradle.properties
+          git add gradle.properties
+          git commit -m "ci: prepare Android version code $tag_code tag"
+          tag="android-v$tag_code"
+          git tag -a "$tag" -m "Android version code $tag_code"
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build Android app
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Push tag
+        env:
+          TAG_NAME: ${{ steps.tag_version.outputs.name }}
+        run: git push origin "refs/tags/$TAG_NAME"
