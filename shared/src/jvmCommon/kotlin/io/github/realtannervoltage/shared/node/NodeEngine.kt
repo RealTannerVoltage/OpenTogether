@@ -76,8 +76,16 @@ object NodeEngine {
         stopRequested = true
         nodeExecutor.execute {
             shutdownManager()
+            LanBroadcaster.stop()
             _status.value = Status.Idle
         }
+    }
+
+    /** The gamertag of the signed-in account, or null when there isn't one. */
+    private fun currentGamertag(): String? = try {
+        sessionManager?.getGamertag()
+    } catch (t: Throwable) {
+        null
     }
 
     private fun shutdownManager() {
@@ -115,6 +123,12 @@ object NodeEngine {
             sessionInfo.setIp(ip)
             sessionInfo.setPort(settings.remotePort)
 
+            // LAN broadcast: answer discovery pings on the local network and
+            // relay joins to the real server. Runs with or without a signed-in
+            // account; the gamertag is looked up fresh for every pong, so it
+            // shows up as the account once sign-in finishes.
+            LanBroadcaster.start(ip, settings.remotePort, { currentGamertag() }, logger)
+
             // Fallback to the gamertag if the host name is empty (as upstream standalone does)
             if (sessionInfo.getHostName().isBlank()) {
                 try {
@@ -130,6 +144,7 @@ object NodeEngine {
             appendLog("Signing in and creating the Xbox Live session...")
             val initialized = manager.init(sessionInfo, config.friendSync())
             if (!initialized) {
+                LanBroadcaster.stop()
                 _status.value = Status.Failed("Session initialization failed. See the log below.")
                 return
             }
@@ -158,6 +173,7 @@ object NodeEngine {
                 }
             }, interval, interval, TimeUnit.SECONDS)
         } catch (t: Throwable) {
+            LanBroadcaster.stop()
             appendLog("Node failed: ${t.message ?: t.javaClass.simpleName}")
             _status.value = Status.Failed(t.message ?: "Unknown error")
         }

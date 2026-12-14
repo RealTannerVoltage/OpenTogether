@@ -46,5 +46,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
         }
+        jvmTest.dependencies {
+            implementation(libs.junit)
+        }
     }
 }

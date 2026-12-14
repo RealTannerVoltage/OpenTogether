@@ -1,7 +1,7 @@
 ## Project structure
 
 - `broadcaster` contains the vendored MCXboxBroadcast core (GPL-3.0, Java). It is adapted to run on Android 9+ and desktop JVMs; changes to upstream code are marked with `OpenTable modification` comments and must keep working on both the real `java.net.http` path (desktop, Android 14+) and the `HttpURLConnection` fallback in `core/http`.
-- `shared` contains the node engine, node settings, and the Compose screen that both apps use. Android-only stuff (foreground service, Logcat logger) stays in `androidApp`; the desktop shell lives in `desktopApp`.
+- `shared` contains the node engine, node settings, the LAN discovery responder, and the Compose screen that both apps use. Android-only stuff (foreground service, Logcat logger) stays in `androidApp`; the desktop shell lives in `desktopApp`.
 - `androidApp` is the Android Jetpack Compose entry point. It runs the broadcaster node in a foreground service (`androidApp/.../node/`).
 - `desktopApp` is the Compose Desktop entry point. It runs the same node engine; settings and cache go in `~/.config/opentogether` on Linux/macOS and `%LOCALAPPDATA%\OpenTogether` on Windows.
 - `headless` is the JVM test harness: `./gradlew :headless:test` probes DonutSMP through the broadcaster's ping pipeline to make sure the core still brain.
@@ -11,7 +11,7 @@
 Use the Gradle wrapper:
 
 ```bash
-./gradlew :headless:test
+./gradlew :headless:test :shared:jvmTest
 ./gradlew :androidApp:assembleDebug
 ./gradlew :desktopApp:compileKotlin
 ```

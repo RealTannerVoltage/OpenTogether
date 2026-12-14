@@ -5,6 +5,7 @@
 You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but better, because it's completely free. (and ad-free, and GPLv3!) OpenTogether turns the Android phone already in your pocket (or that dusty desktop) into a full [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node: it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins straight to your Bedrock server. No subscriptions, no 24/7 gaming PC, no catch.
 
 - **Broadcast from a phone or your desktop:** yeah, the whole node runs on your phone. Foreground service, Android 9+, done. Same engine on Windows, Linux, and macOS if you'd rather use the big computer
+- **LAN broadcast too:** devices on the same network see the server in their Friends list without any Xbox account in the loop. Joins get relayed to the real server. It shows up under the server's own name, with the signed-in account's gamertag as the host once you've signed in (the server IP is the stand-in host before that)
 - **Device-code sign-in:** no password ever typed on the device; open a URL, punch in a code, you're in
 - **Material You UI (on Android):** wallpaper colors, big buttons, segmented game mode picker. It looks like Google made it, because one of them did. Desktop gets the same screen with a sensible palette
 - **Signed release APKs:** the CI build spits out a release-signed APK
