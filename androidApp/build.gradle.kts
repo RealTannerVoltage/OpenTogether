@@ -38,6 +38,13 @@ android {
         }
     }
 
+    packaging {
+        // Netty ships META-INF/INDEX.LIST in every jar, and eight copies of
+        // one file is seven too many for AGP. Keep one, drop the rest.
+        resources.excludes.add("META-INF/INDEX.LIST")
+        resources.excludes.add("META-INF/io.netty.versions.properties")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
