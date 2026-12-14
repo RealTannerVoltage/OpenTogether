@@ -13,10 +13,7 @@ You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but be
 ## How it works
 
 ```
-Xbox friends ──join──> published Xbox Live session
-                              │ (MCXboxBroadcast core, in-process)
-                              ▼
-                Bedrock server (address you configure)
+Xbox friends ──join──> Xbox Live session (the MCXboxBroadcast core, on your phone) ──relay──> your Bedrock server
 ```
 
 The Microsoft device-code sign-in and Xbox session management run entirely on the device running the node. A foreground service keeps the broadcast alive; friends see it in their Bedrock "Friends" list and joining is relayed to the configured server.
@@ -38,17 +35,17 @@ The upstream broadcaster source is incorporated under GPL-3.0. See [LICENSE](LIC
 Requires JDK 17 or newer. Android builds also require Android SDK 36+.
 
 ```sh
-./gradlew :desktopApp:run            # run the desktop client
-./gradlew :androidApp:assembleDebug  # debug APK
-./gradlew :androidApp:assembleRelease # release APK (uses ANDROID_KEYSTORE_FILE/PASSWORD env vars if set, otherwise debug-signed)
-./gradlew :headless:test             # headless controller tests
+./gradlew :desktopApp:run             # yeet the desktop client into action
+./gradlew :androidApp:assembleDebug   # debug APK, for poking at things
+./gradlew :androidApp:assembleRelease # release APK, properly signed if the keystore env vars are set
+./gradlew :headless:test              # make sure the headless brain still brain
 ```
 
 ### CI
 
 The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml) workflow checks out the branch that triggered it, bumps the Android version code, and produces:
 
-- a release-signed Android APK (signed with the `ANDROID_RELEASE_KEYSTORE_BASE64` / `ANDROID_RELEASE_KEYSTORE_PASSWORD` repository secrets)
+- a release-signed Android APK, attached straight to the rolling [`daily` release](https://github.com/RealTannerVoltage/OpenTogether/releases/tag/daily) as a raw .apk file (no zip, you just download the APK)
 - desktop installers for Linux and Windows
 
 Both jobs run on `schedule` and `workflow_dispatch`, so you can trigger it manually on any branch.

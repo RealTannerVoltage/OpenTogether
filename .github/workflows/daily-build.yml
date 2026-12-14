@@ -74,12 +74,14 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
         run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME"
 
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-apk
-          path: androidApp/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+      - name: Upload Android APK to the daily release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
+          gh release create daily --target "$GITHUB_SHA" --title "Daily build" --notes "The latest daily Android build, as a plain APK. No zip in sight." || true
+          gh release upload daily "$apk" --clobber
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
