@@ -109,7 +109,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot
+          sudo apt-get install -y fakeroot rpm zstd
 
       - name: Build desktop installers
         shell: bash
@@ -121,6 +121,9 @@ jobs:
           name: desktop-${{ matrix.os-name }}
           path: |
             desktopApp/build/compose/binaries/main/deb/
+            desktopApp/build/compose/binaries/main/rpm/
+            desktopApp/build/compose/binaries/main/pacman/
+            desktopApp/build/compose/binaries/main/targz/
             desktopApp/build/compose/binaries/main/msi/
             desktopApp/build/compose/binaries/main/exe/
           if-no-files-found: error

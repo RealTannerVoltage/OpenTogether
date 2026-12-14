@@ -16,8 +16,11 @@ corresponding AUR git repository (`ssh://aur@aur.archlinux.org/<pkgname>.git`).
 
 The daily build workflow publishes a release tagged `desktop-v<version>`
 where `<version>` is the `packageVersion` in `desktopApp/build.gradle.kts`.
-Uploading to an existing release is idempotent (`--clobber`), so re-runs
-replace the assets. When cutting a new desktop version:
+Releases carry the Linux installers (`.deb`, `.rpm`, `.pkg.tar.zst`), a
+portable `.tar.gz`, the Windows installers (`.msi`/`.exe`), and a
+`SHA256SUMS` file. Uploading to an existing release is idempotent
+(`--clobber`), so re-runs replace the assets. When cutting a new desktop
+version:
 
 1. Bump `packageVersion` in `desktopApp/build.gradle.kts`.
 2. After the workflow publishes the release, bump `pkgver` (reset
