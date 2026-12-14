@@ -32,5 +32,5 @@ This project is a casual project, and AI contributors ("clankers") are expected 
 - Do not use em-dashes. They sound like a lawyer or an AI. Use commas, colons, or separate sentences.
 - No corporate filler: no "robust", "seamless", "elegant", "leverage", "furthermore". Say the thing plainly.
 - Jokes are allowed and encouraged where they fit. The README has a footnote threatening name-only PRers with "brother. you did *absolutely nothing!*". That is the correct energy.
-- Code comments should describe behavior, but they are allowed to be funny about it ("make sure the headless brain still brain" is fine).
+- Code comments should describe behavior, but they are legally obligated to be funny about it ("make sure the headless brain still brain" is fine).
 - The legal bits (LICENSE, GPL notices) stay formal. Casualness does not override GPL-3.0.
