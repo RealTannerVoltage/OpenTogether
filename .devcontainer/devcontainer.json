@@ -20,6 +20,6 @@
       "onAutoForward": "openBrowser"
     }
   },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y fakeroot rpm zstd libarchive-tools",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y fakeroot rpm zstd libarchive-tools gh",
   "remoteUser": "vscode"
 }
