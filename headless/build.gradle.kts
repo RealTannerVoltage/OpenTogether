@@ -1,18 +1,22 @@
+// Headless test harness: exercises the vendored broadcaster core on the JVM
+// with DonutSMP as the live guinea pig. No UI, no sign-in, no drama.
+
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    application
+    `java-library`
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 dependencies {
-    implementation(project(":shared"))
-    implementation(libs.kotlinx.serialization.json)
+    implementation(project(":broadcaster"))
     testImplementation(libs.junit)
 }
 
-application {
-    mainClass = "io.github.realtannervoltage.headless.MainKt"
-}
-
-tasks.test {
-    useJUnit()
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
 }

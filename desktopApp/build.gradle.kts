@@ -13,7 +13,9 @@ val desktopPackageRelease = "1"
 
 dependencies {
     implementation(project(":shared"))
-    implementation("org.jetbrains.compose.desktop:desktop-jvm:${libs.versions.compose.get()}")
+    // currentOs pulls in the skiko native for whatever machine is building,
+    // plain desktop-jvm does not.
+    implementation(compose.desktop.currentOs)
 }
 
 compose.desktop {
@@ -24,7 +26,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "OpenTogether"
             packageVersion = desktopPackageVersion
-            description = "OpenTogether desktop client"
+            description = "OpenTogether desktop broadcaster"
             vendor = "OpenTogether"
         }
     }
@@ -81,12 +83,12 @@ if (isLinux) {
                     [Desktop Entry]
                     Type=Application
                     Name=OpenTogether
-                    Comment=Configure and control a headless MCXboxBroadcast standalone host
+                    Comment=Broadcast a Minecraft Bedrock server to your Xbox friends list
                     Exec=/usr/bin/opentogether
                     Icon=opentogether
                     Terminal=false
                     Categories=Network;Game;
-                    """.trimIndent() + "\n"
+                    """ .trimIndent() + "\n"
                 )
             }
 
@@ -101,13 +103,13 @@ if (isLinux) {
                 """
                 pkgname = opentogether
                 pkgver = $pkgVersion-$pkgRelease
-                pkgdesc = Kotlin Multiplatform Compose client for configuring and controlling a headless MCXboxBroadcast standalone host
+                pkgdesc = Compose Desktop app that runs the MCXboxBroadcast broadcaster node
                 url = https://github.com/RealTannerVoltage/OpenTogether
                 builddate = $builddate
-                packager = OpenTogether daily build <https://github.com/RealTannerVoltage/OpenTogether>
+                packager = OpenTogether dev build <https://github.com/RealTannerVoltage/OpenTogether>
                 size = $installedSize
                 arch = x86_64
-                license = MIT
+                license = GPL-3.0
                 depend = gtk3
                 depend = libxtst
                 depend = fontconfig

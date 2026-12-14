@@ -1,12 +1,16 @@
 package io.github.realtannervoltage.android
 
+import android.graphics.Color
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import android.os.Bundle
-import android.graphics.Color
-import io.github.realtannervoltage.shared.App
+import androidx.activity.enableEdgeToEdge
+import io.github.realtannervoltage.android.node.BroadcastNodeService
+import io.github.realtannervoltage.android.node.NodeLogger
+import io.github.realtannervoltage.shared.node.NodeEngine
+import io.github.realtannervoltage.shared.node.NodeScreen
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,8 +19,21 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        val baseDir = File(filesDir, "")
         setContent {
-            App()
+            OpenTogetherTheme {
+                NodeScreen(
+                    baseDir = baseDir,
+                    startBroadcast = { settings ->
+                        BroadcastNodeService.start(this)
+                        NodeEngine.start(baseDir, settings, NodeLogger)
+                    },
+                    stopBroadcast = {
+                        NodeEngine.stop()
+                        BroadcastNodeService.stop(this)
+                    },
+                )
+            }
         }
     }
 }

@@ -1,0 +1,215 @@
+name: Dev build
+
+on:
+  schedule:
+    # GitHub cron only speaks UTC, so this is 3:00 AM PST (11:00 UTC).
+    # When daylight saving kicks in it drifts to 4:00 AM PDT. C'est la vie.
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-build-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  headless-test:
+    name: Headless test (DonutSMP)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch that triggered the run
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Probe DonutSMP through the broadcaster core
+        run: ./gradlew :headless:test :shared:jvmTest
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - name: Check out branch that triggered the run
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Bump branch version code by 10
+        id: branch_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_code=$(awk -F= '$1 == "androidVersionCode" { print $2 }' gradle.properties)
+          if [[ ! "$current_code" =~ ^[0-9]+$ ]]; then
+            echo "androidVersionCode must be a positive integer" >&2
+            exit 1
+          fi
+          branch_code=$((current_code + 10))
+          sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          # [skip ci] so the bump commit doesn't retrigger this whole circus
+          git commit -m "ci: bump Android version code to $branch_code [skip ci]"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "branch_code=$branch_code" >> "$GITHUB_OUTPUT"
+          echo "version_name=dev-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          else
+            echo "ANDROID_RELEASE_KEYSTORE_BASE64 is not set; release APK will fall back to debug signing" >&2
+          fi
+
+      - name: Build Android app
+        env:
+          VERSION_NAME: ${{ steps.branch_version.outputs.version_name }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME"
+
+      - name: Pick the dev tag for this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          # main gets the plain "dev" tag, every other branch gets its own
+          # "dev-<branch>" tag so they don't stomp on each other's builds
+          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
+            tag="dev"
+          else
+            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Upload Android APK to the dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
+          title="Dev build"
+          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
+            title="Dev build (branch: $BRANCH)"
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          # the release already exists on most runs; keep its title and
+          # prerelease status in line with the branch anyway
+          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
+              exit 0
+            fi
+            # another job may be mid-creation of the same release; give it a beat
+            sleep 5
+          done
+          gh release upload "$RELEASE_TAG" "$apk" --clobber
+
+  desktop:
+    name: Desktop (${{ matrix.os-name }})
+    runs-on: ${{ matrix.os }}
+    env:
+      BRANCH: ${{ github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            os-name: linux
+          - os: windows-latest
+            os-name: windows
+    steps:
+      - name: Check out branch that triggered the run
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot
+
+      - name: Build desktop installers
+        shell: bash
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS
+
+      - name: Pick the dev tag for this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          # same rule as the Android job: main gets "dev", everyone else
+          # gets their own "dev-<branch>" tag
+          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
+            tag="dev"
+          else
+            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Upload desktop builds to the dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.msi' -o -name '*.exe' \))
+          else
+            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
+          fi
+          title="Dev build"
+          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
+            title="Dev build (branch: $BRANCH)"
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" $files --clobber; then
+              exit 0
+            fi
+            # another job may be mid-creation of the same release; give it a beat
+            sleep 5
+          done
+          gh release upload "$RELEASE_TAG" $files --clobber
