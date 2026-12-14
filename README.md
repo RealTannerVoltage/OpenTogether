@@ -32,7 +32,7 @@ The upstream broadcaster source is incorporated under GPL-3.0. See [LICENSE](LIC
 
 ## Building
 
-Requires JDK 17 or newer. Android builds also require Android SDK 36+.
+Requires JDK 17 or newer. Android builds also require Android SDK 37+.
 
 ```sh
 ./gradlew :desktopApp:run             # yeet the desktop client into action

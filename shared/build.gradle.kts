@@ -9,7 +9,7 @@ plugins {
 kotlin {
     android {
         namespace = "io.github.realtannervoltage.shared"
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 24
     }
 

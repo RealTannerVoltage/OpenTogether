@@ -16,7 +16,7 @@ Use the Gradle wrapper:
 ./gradlew :androidApp:assembleDebug
 ```
 
-Android builds require Android SDK 36 and target Android 9 (API 28) or newer: avoid APIs newer than API 28 in `broadcaster` and app code unless guarded at runtime, and do not use AWT or sqlite-jdbc (no runtime support on Android). Desktop and headless tasks can be built with JDK 17+.
+Android builds require Android SDK 37 and target Android 9 (API 28) or newer: avoid APIs newer than API 28 in `broadcaster` and app code unless guarded at runtime, and do not use AWT or sqlite-jdbc (no runtime support on Android). Desktop and headless tasks can be built with JDK 17+.
 
 This project is GPL-3.0 licensed; the `broadcaster` module contains MCXboxBroadcast source under the same license.
 
