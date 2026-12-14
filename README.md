@@ -7,7 +7,7 @@ You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but be
 - **Broadcast from a phone:** yeah, the whole node runs on your phone. Foreground service, Android 9+, done. That dusty desktop can finally sleep
 - **Remote control:** got a headless MCXboxBroadcast host running elsewhere? Drive it from the app or the desktop client
 - **Device-code sign-in:** no password ever typed on the device; open a URL, punch in a code, you're in
-- **Signed release APKs:** the daily CI build spits out a release-signed APK and desktop installers
+- **Signed release APKs:** the CI build spits out a release-signed APK and desktop installers
 - **$0, forever:** free and open source under GPL-3.0. Every line of it
 
 ## How it works
@@ -43,12 +43,13 @@ Requires JDK 17 or newer. Android builds also require Android SDK 37+.
 
 ### CI
 
-The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml) workflow checks out the branch that triggered it, bumps the Android version code, and produces:
+The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml) workflow checks out the branch that triggered it, bumps the Android version code, and attaches everything as raw files (no zip, you just download the thing) to a rolling release:
 
-- a release-signed Android APK, attached straight to the rolling [`daily` release](https://github.com/RealTannerVoltage/OpenTogether/releases/tag/daily) as a raw .apk file (no zip, you just download the APK)
-- desktop installers for Linux and Windows
+- `master`/`main` builds land on the [`dev` release](https://github.com/RealTannerVoltage/OpenTogether/releases/tag/dev)
+- every other branch gets its own `dev-<branch>` release, so your experimental branch can't clobber main's build
+- a release-signed Android APK, plus desktop installers: `.msi`, `.exe`, `.deb`, `.rpm`, `.pkg.tar.zst`, and a portable `.tar.gz`
 
-Both jobs run on `schedule` and `workflow_dispatch`, so you can trigger it manually on any branch.
+It runs on every push, on demand, and daily at 3:00 AM PST (11:00 UTC) unless nothing happens. Or the other way around. Either way, the release always has the freshest build.
 
 ## Running the node on a phone
 

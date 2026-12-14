@@ -2,16 +2,18 @@ name: Daily build
 
 on:
   schedule:
-    - cron: "0 3 * * *"
-      timezone: "America/Los_Angeles"
+    # GitHub cron only speaks UTC, so this is 3:00 AM PST (11:00 UTC).
+    # When daylight saving kicks in it drifts to 4:00 AM PDT. C'est la vie.
+    - cron: "0 11 * * *"
+  push:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: daily-build
-  cancel-in-progress: false
+  group: daily-build-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   android:
@@ -51,7 +53,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gradle.properties
-          git commit -m "ci: bump Android version code to $branch_code"
+          # [skip ci] so the bump commit doesn't retrigger this whole circus
+          git commit -m "ci: bump Android version code to $branch_code [skip ci]"
           git push origin "HEAD:refs/heads/$BRANCH"
           echo "branch_code=$branch_code" >> "$GITHUB_OUTPUT"
           echo "version_name=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
@@ -74,14 +77,36 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
         run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME"
 
-      - name: Upload Android APK to the daily release
+      - name: Pick the dev tag for this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          # main gets the plain "dev" tag, every other branch gets its own
+          # "dev-<branch>" tag so they don't stomp on each other's builds
+          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
+            tag="dev"
+          else
+            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Upload Android APK to the dev release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          gh release create daily --target "$GITHUB_SHA" --title "Daily build" --notes "The latest daily Android build, as a plain APK. No zip in sight." || true
-          gh release upload daily "$apk" --clobber
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+            --title "Dev build" \
+            --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
+              exit 0
+            fi
+            # another job may be mid-creation of the same release; give it a beat
+            sleep 5
+          done
+          gh release upload "$RELEASE_TAG" "$apk" --clobber
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
@@ -119,15 +144,48 @@ jobs:
         shell: bash
         run: ./gradlew :desktopApp:packageDistributionForCurrentOS
 
-      - name: Upload desktop artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.os-name }}
-          path: |
-            desktopApp/build/compose/binaries/main/deb/
-            desktopApp/build/compose/binaries/main/rpm/
-            desktopApp/build/compose/binaries/main/pacman/
-            desktopApp/build/compose/binaries/main/targz/
-            desktopApp/build/compose/binaries/main/msi/
-            desktopApp/build/compose/binaries/main/exe/
-          if-no-files-found: error
+      - name: Pick the dev tag for this branch
+        shell: bash
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
+            tag="dev"
+          else
+            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Upload desktop installers to the dev release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          binaries=desktopApp/build/compose/binaries/main
+          files=(
+            "$binaries"/deb/*.deb
+            "$binaries"/rpm/*.rpm
+            "$binaries"/pacman/*.pkg.tar.zst
+            "$binaries"/targz/*.tar.gz
+            "$binaries"/app-image/*.AppImage
+            "$binaries"/msi/*.msi
+            "$binaries"/exe/*.exe
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No installers were produced, that's a bug" >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
+            --title "Dev build" \
+            --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" "${files[@]}" --clobber; then
+              exit 0
+            fi
+            # the android job or a sibling matrix leg may be mid-creation; wait it out
+            sleep 5
+          done
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
