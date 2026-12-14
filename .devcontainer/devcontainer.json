@@ -1,0 +1,25 @@
+{
+  "name": "OpenTogether",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "17",
+      "installMaven": false,
+      "installGradle": false
+    },
+    "ghcr.io/devcontainers/features/desktop-lite:1": {
+      "password": "opentogether",
+      "webPort": "4090",
+      "vncPort": "5901"
+    }
+  },
+  "forwardPorts": [4090],
+  "portsAttributes": {
+    "4090": {
+      "label": "Desktop (noVNC)",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y fakeroot rpm zstd libarchive-tools",
+  "remoteUser": "vscode"
+}
