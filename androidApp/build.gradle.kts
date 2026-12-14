@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "io.github.realtannervoltage.android"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.realtannervoltage.android"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = rootProject.property("androidVersionCode").toString().toInt()
         versionName = "1.0.0"
     }
