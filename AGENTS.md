@@ -23,3 +23,14 @@ This project is GPL-3.0 licensed; the `broadcaster` module contains MCXboxBroadc
 Do not add Expo or React Native code back into this repository. Keep platform-independent request models and validation in `shared`; platform-specific integrations belong in the relevant source set or app module.
 
 The headless control server must remain loopback-bound and require a bearer token. Remote access should be provided through HTTPS, not by exposing its HTTP listener directly.
+
+## Casualness policy (for AI contributors)
+
+This project is a casual project, and AI contributors ("clankers") are expected to keep it that way:
+
+- Write user-facing docs (README, comments people will actually read) in a relaxed, human voice. If it sounds like a lawyer, a press release, or a corporate handbook, rewrite it.
+- Do not use em-dashes. They sound like a lawyer or an AI. Use commas, colons, or separate sentences.
+- No corporate filler: no "robust", "seamless", "elegant", "leverage", "furthermore". Say the thing plainly.
+- Jokes are allowed and encouraged where they fit. The README has a footnote threatening name-only PRers with "brother. you did *absolutely nothing!*". That is the correct energy.
+- Code comments should describe behavior, but they are allowed to be funny about it ("make sure the headless brain still brain" is fine).
+- The legal bits (LICENSE, GPL notices) stay formal. Casualness does not override GPL-3.0.
