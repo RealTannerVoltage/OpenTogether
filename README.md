@@ -2,12 +2,12 @@
 
 [![Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml/badge.svg)](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml)
 
-Run your own [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node on an Android phone or desktop instead of a PC standing by 24/7. OpenTogether embeds the upstream broadcaster core, signs in to your Microsoft account with device-code sign-in, publishes the Xbox Live session, and relays joins to your Bedrock server. It can also act as a remote control for a separate headless MCXboxBroadcast host.
+So you want your own [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node but don't feel like leaving a PC running 24/7? Yeah, same. OpenTogether just runs the whole thing on your Android phone (or a desktop if you insist) — it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins to your Bedrock server. It can also play remote control for a headless MCXboxBroadcast host somewhere else.
 
-- **Broadcast from a phone** — the node runs in a foreground service on Android 9+
-- **Remote control** — manage a headless MCXboxBroadcast host from the app or the desktop client
-- **Device-code sign-in** — no password entered on-device; open a URL, type a code
-- **Signed release APKs** — the daily CI build produces a release-signed APK and desktop installers
+- **Broadcast from a phone** — yeah, the whole node runs on your phone. Foreground service, Android 9+, done
+- **Remote control** — got a headless MCXboxBroadcast host running elsewhere? Drive it from the app or the desktop client
+- **Device-code sign-in** — no password ever typed on the device; open a URL, punch in a code, you're in
+- **Signed release APKs** — the daily CI build spits out a release-signed APK and desktop installers
 
 ## How it works
 
