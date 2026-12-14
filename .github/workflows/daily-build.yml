@@ -96,9 +96,16 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
-            --title "Dev build" \
+          title="Dev build"
+          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
+            title="Dev build (branch: $BRANCH)"
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
             --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          # the release already exists on most runs; keep its title and
+          # prerelease status in line with the branch anyway
+          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
               exit 0
@@ -152,10 +159,13 @@ jobs:
           set -euo pipefail
           if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
             tag="dev"
+            title="Dev build"
           else
             tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+            title="Dev build (branch: $BRANCH)"
           fi
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "RELEASE_TITLE=$title" >> "$GITHUB_ENV"
 
       - name: Upload desktop installers to the dev release
         shell: bash
@@ -178,9 +188,12 @@ jobs:
             echo "No installers were produced, that's a bug" >&2
             exit 1
           fi
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" \
-            --title "Dev build" \
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$RELEASE_TITLE" \
             --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          # the release already exists on most runs; keep its title and
+          # prerelease status in line with the branch anyway
+          gh release edit "$RELEASE_TAG" --prerelease --title "$RELEASE_TITLE" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" "${files[@]}" --clobber; then
               exit 0
