@@ -56,6 +56,7 @@ android {
 
 dependencies {
     implementation(project(":broadcaster"))
+    implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)

@@ -134,3 +134,82 @@ jobs:
             sleep 5
           done
           gh release upload "$RELEASE_TAG" "$apk" --clobber
+
+  desktop:
+    name: Desktop (${{ matrix.os-name }})
+    runs-on: ${{ matrix.os }}
+    env:
+      BRANCH: ${{ github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            os-name: linux
+          - os: windows-latest
+            os-name: windows
+    steps:
+      - name: Check out branch that triggered the run
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot
+
+      - name: Build desktop installers
+        shell: bash
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS
+
+      - name: Pick the dev tag for this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          # same rule as the Android job: main gets "dev", everyone else
+          # gets their own "dev-<branch>" tag
+          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
+            tag="dev"
+          else
+            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Upload desktop builds to the dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.msi' -o -name '*.exe' \))
+          else
+            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
+          fi
+          title="Dev build"
+          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
+            title="Dev build (branch: $BRANCH)"
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" $files --clobber; then
+              exit 0
+            fi
+            # another job may be mid-creation of the same release; give it a beat
+            sleep 5
+          done
+          gh release upload "$RELEASE_TAG" $files --clobber

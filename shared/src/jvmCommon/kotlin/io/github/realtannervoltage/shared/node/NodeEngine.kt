@@ -1,6 +1,5 @@
-package io.github.realtannervoltage.android.node
+package io.github.realtannervoltage.shared.node
 
-import android.content.Context
 import com.rtm516.mcxboxbroadcast.core.SessionInfo
 import com.rtm516.mcxboxbroadcast.core.SessionManager
 import com.rtm516.mcxboxbroadcast.core.configs.ConfigLoader
@@ -19,10 +18,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Runs the vendored MCXboxBroadcast core in this app, making the phone the
- * actual broadcaster node. Mirrors the upstream standalone bootstrap flow.
+ * Runs the vendored MCXboxBroadcast core in whichever app embeds this module,
+ * making that device the actual broadcaster node. Mirrors the upstream
+ * standalone bootstrap flow. All files live under [start]'s baseDir.
  */
-object BroadcastNode {
+object NodeEngine {
     sealed interface Status {
         data object Idle : Status
         data object Starting : Status
@@ -47,6 +47,9 @@ object BroadcastNode {
     @Volatile
     private var stopRequested = false
 
+    @Volatile
+    private var logger: com.rtm516.mcxboxbroadcast.core.Logger? = null
+
     private val nodeExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "opentogether-node")
     }
@@ -59,14 +62,14 @@ object BroadcastNode {
         _deviceCode.value = code
     }
 
-    fun start(context: Context, settings: NodeSettings) {
+    fun start(baseDir: File, settings: NodeSettings, logger: com.rtm516.mcxboxbroadcast.core.Logger) {
         val current = _status.value
         if (current is Status.Starting || current is Status.Running) return
         stopRequested = false
+        this.logger = logger
         _deviceCode.value = null
         _status.value = Status.Starting
-        val appContext = context.applicationContext
-        nodeExecutor.execute { runNode(appContext, settings) }
+        nodeExecutor.execute { runNode(baseDir, settings) }
     }
 
     fun stop() {
@@ -86,9 +89,12 @@ object BroadcastNode {
         sessionManager = null
     }
 
-    private fun runNode(context: Context, settings: NodeSettings) {
+    private fun runNode(baseDir: File, settings: NodeSettings) {
+        // start() always wires a logger before dispatching here; if somehow
+        // not, there is nothing sane to do but walk away.
+        val logger = this.logger ?: return
         try {
-            val configDir = File(context.filesDir, "broadcaster")
+            val configDir = File(baseDir, "broadcaster")
             if (!configDir.exists()) configDir.mkdirs()
 
             writeConfig(File(configDir, "config.yml"), settings)
@@ -101,7 +107,7 @@ object BroadcastNode {
                 File(configDir, "screenshot.jpg").absolutePath,
             )
             val notificationManager = NodeNotificationManager()
-            val manager = SessionManager(storage, notificationManager, NodeLogger)
+            val manager = SessionManager(storage, notificationManager, logger)
             manager.setSessionConfig(config.session())
 
             val sessionInfo = SessionInfo(config.session().sessionInfo())
@@ -115,11 +121,11 @@ object BroadcastNode {
                     val gamertag = manager.getGamertag()
                     if (!gamertag.isNullOrBlank()) sessionInfo.setHostName(gamertag)
                 } catch (t: Throwable) {
-                    NodeLogger.debug("Gamertag unavailable for host name fallback: ${t.message}")
+                    logger.debug("Gamertag unavailable for host name fallback: ${t.message}")
                 }
             }
 
-            manager.restartCallback { restart(context, settings) }
+            manager.restartCallback { restart(baseDir, settings) }
 
             appendLog("Signing in and creating the Xbox Live session...")
             val initialized = manager.init(sessionInfo, config.friendSync())
@@ -146,7 +152,7 @@ object BroadcastNode {
                 updateSessionInfo(config, sessionInfo)
                 try {
                     manager.updateSession(sessionInfo)
-                    NodeLogger.debug("Updated session!")
+                    logger.debug("Updated session!")
                 } catch (e: SessionUpdateException) {
                     appendLog("Failed to update session: ${e.message}")
                 }
@@ -157,19 +163,20 @@ object BroadcastNode {
         }
     }
 
-    private fun restart(context: Context, settings: NodeSettings) {
+    private fun restart(baseDir: File, settings: NodeSettings) {
         nodeExecutor.execute {
             appendLog("Restarting session...")
             shutdownManager()
             _status.value = Status.Idle
             if (!stopRequested) {
                 _status.value = Status.Starting
-                runNode(context, settings)
+                runNode(baseDir, settings)
             }
         }
     }
 
     private fun updateSessionInfo(config: CoreConfig, sessionInfo: SessionInfo) {
+        val logger = this.logger
         if (!config.session().queryServer()) return
         try {
             val address = InetSocketAddress(sessionInfo.getIp(), sessionInfo.getPort())
@@ -196,7 +203,7 @@ object BroadcastNode {
             }
         } catch (e: Exception) {
             if (config.session().configFallback()) {
-                NodeLogger.debug("Failed to ping server, falling back to config values: ${e.message}")
+                logger?.debug("Failed to ping server, falling back to config values: ${e.message}")
                 applyFallbackInfo(config, sessionInfo)
             } else {
                 appendLog("Failed to ping server: ${e.message ?: e.javaClass.simpleName}")
@@ -245,11 +252,11 @@ object BroadcastNode {
  */
 class NodeNotificationManager : NotificationManager {
     override fun sendSessionExpiredNotification(verificationUri: String, userCode: String) {
-        BroadcastNode.appendLog("Sign-in required: open $verificationUri and enter code $userCode")
-        BroadcastNode.postDeviceCode(BroadcastNode.DeviceCode(verificationUri, userCode))
+        NodeEngine.appendLog("Sign-in required: open $verificationUri and enter code $userCode")
+        NodeEngine.postDeviceCode(NodeEngine.DeviceCode(verificationUri, userCode))
     }
 
     override fun sendFriendRestrictionNotification(username: String, xuid: String) {
-        BroadcastNode.appendLog("$username ($xuid) has restrictions that prevent them from becoming friends with this account.")
+        NodeEngine.appendLog("$username ($xuid) has restrictions that prevent them from becoming friends with this account.")
     }
 }

@@ -2,28 +2,29 @@ package io.github.realtannervoltage.android.node
 
 import android.util.Log
 import com.rtm516.mcxboxbroadcast.core.Logger
+import io.github.realtannervoltage.shared.node.NodeEngine
 
 object NodeLogger : Logger {
     private const val TAG = "OpenTogetherNode"
 
     override fun info(message: String) {
         Log.i(TAG, message)
-        BroadcastNode.appendLog(message)
+        NodeEngine.appendLog(message)
     }
 
     override fun warn(message: String) {
         Log.w(TAG, message)
-        BroadcastNode.appendLog("WARN: $message")
+        NodeEngine.appendLog("WARN: $message")
     }
 
     override fun error(message: String) {
         Log.e(TAG, message)
-        BroadcastNode.appendLog("ERROR: $message")
+        NodeEngine.appendLog("ERROR: $message")
     }
 
     override fun error(message: String, ex: Throwable) {
         Log.e(TAG, message, ex)
-        BroadcastNode.appendLog("ERROR: $message (${ex.message ?: ex.javaClass.simpleName})")
+        NodeEngine.appendLog("ERROR: $message (${ex.message ?: ex.javaClass.simpleName})")
     }
 
     override fun debug(message: String) {

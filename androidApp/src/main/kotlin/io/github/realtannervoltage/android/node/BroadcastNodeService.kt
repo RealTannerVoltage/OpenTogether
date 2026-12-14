@@ -8,11 +8,14 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import io.github.realtannervoltage.shared.node.NodeEngine
+import io.github.realtannervoltage.shared.node.loadNodeSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Keeps the broadcaster node alive while the app is in the background by
@@ -36,7 +39,7 @@ class BroadcastNodeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            BroadcastNode.stop()
+            NodeEngine.stop()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -45,15 +48,15 @@ class BroadcastNodeService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification("Starting broadcaster..."))
 
         scope.launch {
-            BroadcastNode.status.collect { status ->
+            NodeEngine.status.collect { status ->
                 val text = when (status) {
-                    is BroadcastNode.Status.Idle -> "Broadcaster stopped"
-                    is BroadcastNode.Status.Starting -> "Starting broadcaster..."
-                    is BroadcastNode.Status.Running -> {
+                    is NodeEngine.Status.Idle -> "Broadcaster stopped"
+                    is NodeEngine.Status.Starting -> "Starting broadcaster..."
+                    is NodeEngine.Status.Running -> {
                         val who = status.gamertag?.let { " ($it)" } ?: ""
-                        "Broadcasting as$who to ${loadNodeSettings(this@BroadcastNodeService).remoteAddress}"
+                        "Broadcasting as$who to ${loadNodeSettings(File(filesDir, "")).remoteAddress}"
                     }
-                    is BroadcastNode.Status.Failed -> "Failed: ${status.message}"
+                    is NodeEngine.Status.Failed -> "Failed: ${status.message}"
                 }
                 getSystemService(SystemNotificationManager::class.java)
                     .notify(NOTIFICATION_ID, buildNotification(text))

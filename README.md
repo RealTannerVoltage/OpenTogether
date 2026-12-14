@@ -2,11 +2,11 @@
 
 [![Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/dev-build.yml/badge.svg)](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/dev-build.yml)
 
-You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but better, because it's completely free. (and ad-free, and GPLv3!) OpenTogether turns the Android phone already in your pocket into a full [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node: it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins straight to your Bedrock server. No subscriptions, no 24/7 gaming PC, no catch.
+You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but better, because it's completely free. (and ad-free, and GPLv3!) OpenTogether turns the Android phone already in your pocket (or that dusty desktop) into a full [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node: it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins straight to your Bedrock server. No subscriptions, no 24/7 gaming PC, no catch.
 
-- **Broadcast from a phone:** yeah, the whole node runs on your phone. Foreground service, Android 9+, done. That dusty desktop can finally sleep
+- **Broadcast from a phone or your desktop:** yeah, the whole node runs on your phone. Foreground service, Android 9+, done. Same engine on Windows, Linux, and macOS if you'd rather use the big computer
 - **Device-code sign-in:** no password ever typed on the device; open a URL, punch in a code, you're in
-- **Material You UI:** wallpaper colors, big buttons, segmented game mode picker. It looks like Google made it, because one of them did
+- **Material You UI (on Android):** wallpaper colors, big buttons, segmented game mode picker. It looks like Google made it, because one of them did. Desktop gets the same screen with a sensible palette
 - **Signed release APKs:** the CI build spits out a release-signed APK
 - **$0, forever:** free and open source under GPL-3.0. Every line of it
 
@@ -23,7 +23,9 @@ The Microsoft device-code sign-in and Xbox session management run entirely on th
 | Module | Purpose |
 | --- | --- |
 | `broadcaster` | Vendored upstream MCXboxBroadcast core (GPL-3.0), adapted to run on Android 9+ (no AWT, no `java.net.http` requirement) |
+| `shared` | The node engine, node settings, and the Compose screen. Both apps are thin shells around this |
 | `androidApp` | Android Compose app: runs the broadcaster node on-device behind a foreground service |
+| `desktopApp` | Compose Desktop app: the same node on Windows, Linux, and macOS |
 
 The upstream broadcaster source is incorporated under GPL-3.0. See [LICENSE](LICENSE) and the attribution notes in the `broadcaster` module; modifications to upstream code are marked with `OpenTable modification` comments.
 
@@ -34,19 +36,22 @@ Requires JDK 17 or newer. Android builds also require Android SDK 37+.
 ```sh
 ./gradlew :androidApp:assembleDebug   # debug APK, for poking at things
 ./gradlew :androidApp:assembleRelease # release APK, properly signed if the keystore env vars are set
+./gradlew :desktopApp:packageDistributionForCurrentOS # desktop installers for the OS you're on
 ./gradlew :headless:test              # probes DonutSMP through the broadcaster core, no UI needed
 ```
 
 ### CI
 
-The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/dev-build.yml) workflow runs a headless test that pings DonutSMP through the broadcaster's own pipeline (if that stops working, something in the core broke), then bumps the Android version code and attaches the APK as a raw file (no zip, you just download the thing) to a rolling release:
+The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/dev-build.yml) workflow runs a headless test that pings DonutSMP through the broadcaster's own pipeline (if that stops working, something in the core broke), then bumps the Android version code and attaches the APK plus the desktop installers as raw files (no zip, you just download the thing) to a rolling release:
 
 - `master`/`main` builds land on the [`dev` release](https://github.com/RealTannerVoltage/OpenTogether/releases/tag/dev)
 - every other branch gets its own `dev-<branch>` release, so your experimental branch can't clobber main's build
 
 It runs on demand and daily at 3:00 AM PST (11:00 UTC) unless nothing happens. Either way, the release always has the freshest build.
 
-## Running the node on a phone
+## Running the node
+
+### On a phone
 
 1. Open the app.
 2. Enter the address and port of the Bedrock server to relay joins to, plus the broadcast name, world name, game mode, and player limit.
@@ -54,6 +59,10 @@ It runs on demand and daily at 3:00 AM PST (11:00 UTC) unless nothing happens. E
 4. Friends see the broadcast in their Bedrock "Friends" list and joining is relayed to the configured server.
 
 The app must remain installed with the foreground service notification; Android may throttle a force-stopped app, so use the in-app Stop button.
+
+### On a desktop
+
+Same screen, same steps. Settings and the broadcaster cache live in `~/.config/opentogether` on Linux and macOS, or `%LOCALAPPDATA%\OpenTogether` on Windows. Grab an installer (or a portable tar.gz / pacman package on Arch) from the rolling dev release, or run it from source with `./gradlew :desktopApp:run`.
 
 ## Thanks
 

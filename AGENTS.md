@@ -1,7 +1,9 @@
 ## Project structure
 
 - `broadcaster` contains the vendored MCXboxBroadcast core (GPL-3.0, Java). It is adapted to run on Android 9+ and desktop JVMs; changes to upstream code are marked with `OpenTable modification` comments and must keep working on both the real `java.net.http` path (desktop, Android 14+) and the `HttpURLConnection` fallback in `core/http`.
+- `shared` contains the node engine, node settings, and the Compose screen that both apps use. Android-only stuff (foreground service, Logcat logger) stays in `androidApp`; the desktop shell lives in `desktopApp`.
 - `androidApp` is the Android Jetpack Compose entry point. It runs the broadcaster node in a foreground service (`androidApp/.../node/`).
+- `desktopApp` is the Compose Desktop entry point. It runs the same node engine; settings and cache go in `~/.config/opentogether` on Linux/macOS and `%LOCALAPPDATA%\OpenTogether` on Windows.
 - `headless` is the JVM test harness: `./gradlew :headless:test` probes DonutSMP through the broadcaster's ping pipeline to make sure the core still brain.
 
 ## Build and validation
@@ -11,6 +13,7 @@ Use the Gradle wrapper:
 ```bash
 ./gradlew :headless:test
 ./gradlew :androidApp:assembleDebug
+./gradlew :desktopApp:compileKotlin
 ```
 
 Android builds require Android SDK 37 and target Android 9 (API 28) or newer: avoid APIs newer than API 28 in `broadcaster` and app code unless guarded at runtime, and do not use AWT or sqlite-jdbc (no runtime support on Android). The `broadcaster` module itself builds with JDK 17+.
@@ -29,3 +32,10 @@ This project is a casual project, and AI contributors ("clankers") are expected 
 - Jokes are allowed and encouraged where they fit. The README has a footnote threatening name-only PRers with "brother. you did *absolutely nothing!*". That is the correct energy.
 - Code comments should describe behavior, but they are legally obligated to be funny about it ("make sure the headless brain still brain" is fine).
 - The legal bits (LICENSE, GPL notices) stay formal. Casualness does not override GPL-3.0.
+
+## Commit Policy
+
+Make sure to commit after every turn, and remember these tips:
+
+- make them sound like commands, with cryptic decription text and your email as either co-author or author (if author, add your boss as the co-author)
+- follow the casualness policy... OR ELSE!!!!
