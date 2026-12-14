@@ -102,7 +102,7 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
             --title "$title" \
-            --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
           # the release already exists on most runs; keep its title and
           # prerelease status in line with the branch anyway
           gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
@@ -190,7 +190,7 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
             --title "$RELEASE_TITLE" \
-            --notes "This builds when I want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
           # the release already exists on most runs; keep its title and
           # prerelease status in line with the branch anyway
           gh release edit "$RELEASE_TAG" --prerelease --title "$RELEASE_TITLE" 2>/dev/null || true
