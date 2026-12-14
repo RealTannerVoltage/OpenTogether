@@ -2,13 +2,13 @@
 
 [![Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml/badge.svg)](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml)
 
-You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but better — and completely free. OpenTogether turns the Android phone already in your pocket into a full [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node: it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins straight to your Bedrock server. No subscriptions, no 24/7 gaming PC, no catch. Want to run the node on a real machine instead? It drives a headless MCXboxBroadcast host as a remote control too.
+You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but better, because it's completely free. OpenTogether turns the Android phone already in your pocket into a full [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node: it embeds the upstream broadcaster core, signs in with your Microsoft account via device-code login, publishes the Xbox Live session, and sends joins straight to your Bedrock server. No subscriptions, no 24/7 gaming PC, no catch. Want to run the node on a real machine instead? It drives a headless MCXboxBroadcast host as a remote control too.
 
-- **Broadcast from a phone** — yeah, the whole node runs on your phone. Foreground service, Android 9+, done. That dusty desktop can finally sleep
-- **Remote control** — got a headless MCXboxBroadcast host running elsewhere? Drive it from the app or the desktop client
-- **Device-code sign-in** — no password ever typed on the device; open a URL, punch in a code, you're in
-- **Signed release APKs** — the daily CI build spits out a release-signed APK and desktop installers
-- **$0, forever** — free and open source under GPL-3.0. Every line of it
+- **Broadcast from a phone:** yeah, the whole node runs on your phone. Foreground service, Android 9+, done. That dusty desktop can finally sleep
+- **Remote control:** got a headless MCXboxBroadcast host running elsewhere? Drive it from the app or the desktop client
+- **Device-code sign-in:** no password ever typed on the device; open a URL, punch in a code, you're in
+- **Signed release APKs:** the daily CI build spits out a release-signed APK and desktop installers
+- **$0, forever:** free and open source under GPL-3.0. Every line of it
 
 ## How it works
 
