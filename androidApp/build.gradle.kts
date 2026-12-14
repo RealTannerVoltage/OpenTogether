@@ -24,6 +24,27 @@ android {
     buildFeatures {
         compose = true
     }
+
+    val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.let { file(it) }
+
+    signingConfigs {
+        if (releaseStoreFile != null && releaseStoreFile.exists()) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "opentogether"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            val config = signingConfigs.findByName("release")
+            signingConfig = config ?: signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies {

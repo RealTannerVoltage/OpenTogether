@@ -18,12 +18,12 @@ jobs:
     name: Android
     runs-on: ubuntu-latest
     env:
-      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      BRANCH: ${{ github.ref_name }}
     steps:
-      - name: Check out default branch
+      - name: Check out branch that triggered the run
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Set up Java
@@ -52,20 +52,33 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gradle.properties
           git commit -m "ci: bump Android version code to $branch_code"
-          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          git push origin "HEAD:refs/heads/$BRANCH"
           echo "branch_code=$branch_code" >> "$GITHUB_OUTPUT"
           echo "version_name=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          else
+            echo "ANDROID_RELEASE_KEYSTORE_BASE64 is not set; release APK will fall back to debug signing" >&2
+          fi
 
       - name: Build Android app
         env:
           VERSION_NAME: ${{ steps.branch_version.outputs.version_name }}
-        run: ./gradlew :androidApp:assembleDebug "-PandroidVersionName=$VERSION_NAME"
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: androidApp/build/outputs/apk/debug/*.apk
+          path: androidApp/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
   desktop:
@@ -80,10 +93,10 @@ jobs:
           - os: windows-latest
             os-name: windows
     steps:
-      - name: Check out default branch
+      - name: Check out branch that triggered the run
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.ref }}
 
       - name: Set up Java
         uses: actions/setup-java@v4
