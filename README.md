@@ -1,43 +1,69 @@
 # OpenTogether
 
-OpenTogether turns an Android phone (or desktop) into an actual [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) broadcaster node: it runs the upstream broadcaster core in-process, signs in with your Microsoft account using device-code sign-in, publishes the Xbox Live session, and relays joins to your Bedrock server. It can also act as a remote control for a separate headless MCXboxBroadcast host.
+[![Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml/badge.svg)](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml)
+
+Run your own [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) node on an Android phone or desktop instead of a PC standing by 24/7. OpenTogether embeds the upstream broadcaster core, signs in to your Microsoft account with device-code sign-in, publishes the Xbox Live session, and relays joins to your Bedrock server. It can also act as a remote control for a separate headless MCXboxBroadcast host.
+
+- **Broadcast from a phone** — the node runs in a foreground service on Android 9+
+- **Remote control** — manage a headless MCXboxBroadcast host from the app or the desktop client
+- **Device-code sign-in** — no password entered on-device; open a URL, type a code
+- **Signed release APKs** — the daily CI build produces a release-signed APK and desktop installers
+
+## How it works
+
+```
+Xbox friends ──join──> published Xbox Live session
+                              │ (MCXboxBroadcast core, in-process)
+                              ▼
+                Bedrock server (address you configure)
+```
+
+The Microsoft device-code sign-in and Xbox session management run entirely on the device running the node. A foreground service keeps the broadcast alive; friends see it in their Bedrock "Friends" list and joining is relayed to the configured server.
 
 ## Project layout
 
-- `broadcaster`: vendored upstream MCXboxBroadcast core (GPL-3.0), adapted to run on Android 9+ (no AWT, no `java.net.http` requirement) and desktop JVMs.
-- `shared`: KMP models, API client, and Compose UI shared by Android and desktop.
-- `androidApp`: Android Compose application. Runs the broadcaster node in a foreground service ("This device" tab) or controls a remote headless host ("Remote host" tab).
-- `desktopApp`: Compose Desktop application (remote control client).
-- `headless`: JVM control daemon that starts/stops the upstream standalone JAR.
+| Module | Purpose |
+| --- | --- |
+| `broadcaster` | Vendored upstream MCXboxBroadcast core (GPL-3.0), adapted to run on Android 9+ (no AWT, no `java.net.http` requirement) and desktop JVMs |
+| `shared` | KMP models, API client, and Compose UI shared by Android and desktop |
+| `androidApp` | Android Compose app: runs the node on-device ("This device" tab) or controls a headless host ("Remote host" tab) |
+| `desktopApp` | Compose Desktop remote-control client |
+| `headless` | JVM control daemon that starts/stops the upstream standalone JAR |
 
-The upstream broadcaster source is incorporated under GPL-3.0. See LICENSE and the attribution notes in the `broadcaster` module; modifications to upstream code are marked with `OpenTable modification` comments.
+The upstream broadcaster source is incorporated under GPL-3.0. See [LICENSE](LICENSE) and the attribution notes in the `broadcaster` module; modifications to upstream code are marked with `OpenTable modification` comments.
 
-## Android requirements
-
-Android 9 (API 28) or newer. On Android 9-13 HTTP requests use a `HttpURLConnection`-based fallback; Android 14+ and desktop JVMs use the platform's `java.net.http`. Microsoft device-code sign-in and Xbox session management run on the phone itself; the broadcast is kept alive by a foreground service.
-
-## Build and run
+## Building
 
 Requires JDK 17 or newer. Android builds also require Android SDK 36+.
 
 ```sh
-./gradlew :desktopApp:run
-./gradlew :androidApp:assembleDebug
-./gradlew :headless:test
+./gradlew :desktopApp:run            # run the desktop client
+./gradlew :androidApp:assembleDebug  # debug APK
+./gradlew :androidApp:assembleRelease # release APK (uses ANDROID_KEYSTORE_FILE/PASSWORD env vars if set, otherwise debug-signed)
+./gradlew :headless:test             # headless controller tests
 ```
+
+### CI
+
+The [Daily build](https://github.com/RealTannerVoltage/OpenTogether/actions/workflows/daily-build.yml) workflow checks out the branch that triggered it, bumps the Android version code, and produces:
+
+- a release-signed Android APK (signed with the `ANDROID_RELEASE_KEYSTORE_BASE64` / `ANDROID_RELEASE_KEYSTORE_PASSWORD` repository secrets)
+- desktop installers for Linux and Windows
+
+Both jobs run on `schedule` and `workflow_dispatch`, so you can trigger it manually on any branch.
 
 ## Running the node on a phone
 
-1. Open the app, stay on the "This device" tab.
+1. Open the app and stay on the **This device** tab.
 2. Enter the address and port of the Bedrock server to relay joins to, plus the broadcast name, world name, game mode, and player limit.
-3. Tap "Start broadcast". On first start (and when the session expires) the app shows a Microsoft device-code sign-in prompt: open the shown URL on any browser and enter the code.
+3. Tap **Start broadcast**. On first start (and when the session expires) the app shows a Microsoft device-code sign-in prompt: open the shown URL on any browser and enter the code.
 4. Friends see the broadcast in their Bedrock "Friends" list and joining is relayed to the configured server.
 
 The app must remain installed with the foreground service notification; Android may throttle a force-stopped app, so use the in-app Stop button.
 
 ## Running a headless host instead
 
-Keep using the "Remote host" tab with the headless controller on the host that will run MCXboxBroadcast:
+Keep using the **Remote host** tab with the headless controller on the host that will run MCXboxBroadcast:
 
 ```sh
 export OPENTOGETHER_CONTROL_TOKEN='<a random secret of at least 32 characters>'
@@ -52,12 +78,14 @@ The UI configures the Bedrock server address, port, broadcast name, world name, 
 
 All `/api/v1/*` endpoints require `Authorization: Bearer <token>`.
 
-- `GET /api/v1/status`
-- `GET /api/v1/config`
-- `PUT /api/v1/config` with a `BroadcastConfig` JSON object
-- `POST /api/v1/broadcast/start`
-- `POST /api/v1/broadcast/stop`
-- `GET /health` (local health check)
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/v1/status` | Current broadcast status |
+| GET | `/api/v1/config` | Current broadcast configuration |
+| PUT | `/api/v1/config` | Update configuration (`BroadcastConfig` JSON) |
+| POST | `/api/v1/broadcast/start` | Start the broadcast |
+| POST | `/api/v1/broadcast/stop` | Stop the broadcast |
+| GET | `/health` | Local health check |
 
 ## License
 
