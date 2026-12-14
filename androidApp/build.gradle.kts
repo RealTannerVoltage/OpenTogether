@@ -12,7 +12,11 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = rootProject.property("androidVersionCode").toString().toInt()
-        versionName = "1.0.0"
+        versionName = if (rootProject.hasProperty("androidVersionName")) {
+            rootProject.property("androidVersionName").toString()
+        } else {
+            "1.0.0"
+        }
     }
 
     buildFeatures {
