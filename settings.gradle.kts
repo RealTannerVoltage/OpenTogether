@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "OpenTogether"
 
-include(":shared", ":androidApp", ":desktopApp", ":headless", ":broadcaster")
+include(":androidApp", ":broadcaster", ":headless")

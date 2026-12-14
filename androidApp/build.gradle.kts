@@ -55,8 +55,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":shared"))
     implementation(project(":broadcaster"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+    implementation(libs.material.icons)
     implementation(libs.kotlinx.coroutines.android)
 }

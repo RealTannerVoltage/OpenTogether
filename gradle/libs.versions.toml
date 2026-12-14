@@ -2,6 +2,7 @@
 kotlin = "2.4.20"
 compose = "1.12.2"
 material3 = "1.9.0"
+materialIcons = "1.7.8"
 agp = "9.3.1"
 serialization = "1.9.0"
 coroutines = "1.10.2"
@@ -18,6 +19,11 @@ configurate = "4.2.0-GeyserMC-SNAPSHOT"
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
+material-icons = { module = "androidx.compose.material:material-icons-core", version.ref = "materialIcons" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 junit = { module = "junit:junit", version = "4.13.2" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }

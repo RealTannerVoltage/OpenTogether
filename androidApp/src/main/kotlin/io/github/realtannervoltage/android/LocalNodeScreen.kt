@@ -5,23 +5,39 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -33,6 +49,9 @@ import io.github.realtannervoltage.android.node.NodeSettings
 import io.github.realtannervoltage.android.node.loadNodeSettings
 import io.github.realtannervoltage.android.node.saveNodeSettings
 
+private val gameModes = listOf("Survival", "Creative", "Adventure")
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalNodeScreen() {
     val context = LocalContext.current
@@ -45,10 +64,13 @@ fun LocalNodeScreen() {
     var gameMode by remember { mutableStateOf(saved.gameMode) }
     var maxPlayers by remember { mutableStateOf(saved.maxPlayers.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var showLog by remember { mutableStateOf(false) }
 
     val status by BroadcastNode.status.collectAsState()
     val deviceCode by BroadcastNode.deviceCode.collectAsState()
     val log by BroadcastNode.log.collectAsState()
+
+    val running = status is BroadcastNode.Status.Running || status is BroadcastNode.Status.Starting
 
     fun currentSettings(): NodeSettings? {
         val port = remotePort.toIntOrNull()
@@ -69,7 +91,7 @@ fun LocalNodeScreen() {
             validationError = "World name must be 1-64 characters."
             return null
         }
-        if (gameMode !in setOf("Survival", "Creative", "Adventure")) {
+        if (gameMode !in gameModes) {
             validationError = "Game mode must be Survival, Creative, or Adventure."
             return null
         }
@@ -81,26 +103,58 @@ fun LocalNodeScreen() {
         return NodeSettings(remoteAddress.trim(), port, hostName.trim(), worldName.trim(), gameMode, players)
     }
 
-    MaterialTheme {
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("OpenTogether") },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            )
+        },
+    ) { padding ->
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    "This device is the broadcaster node.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                StatusCard(status, hostName)
 
+                deviceCode?.let { code ->
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Microsoft sign-in", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Open ${code.verificationUri} in a browser and enter this code:",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                code.userCode,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    "Server",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Text("Bedrock server to relay to", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
                             value = remoteAddress,
                             onValueChange = { remoteAddress = it },
@@ -110,8 +164,8 @@ fun LocalNodeScreen() {
                         )
                         OutlinedTextField(
                             value = remotePort,
-                            onValueChange = { remotePort = it },
-                            label = { Text("Server port") },
+                            onValueChange = { remotePort = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Port") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -119,12 +173,16 @@ fun LocalNodeScreen() {
                     }
                 }
 
+                Text(
+                    "Broadcast",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Text("Broadcast details", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
                             value = hostName,
                             onValueChange = { hostName = it },
@@ -139,16 +197,20 @@ fun LocalNodeScreen() {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        OutlinedTextField(
-                            value = gameMode,
-                            onValueChange = { gameMode = it },
-                            label = { Text("Game mode (Survival, Creative, Adventure)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            gameModes.forEachIndexed { index, mode ->
+                                SegmentedButton(
+                                    selected = gameMode == mode,
+                                    onClick = { gameMode = mode },
+                                    shape = SegmentedButtonDefaults.itemShape(index, gameModes.size),
+                                ) {
+                                    Text(mode)
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = maxPlayers,
-                            onValueChange = { maxPlayers = it },
+                            onValueChange = { maxPlayers = it.filter(Char::isDigit).take(3) },
                             label = { Text("Maximum players") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -169,58 +231,105 @@ fun LocalNodeScreen() {
                             BroadcastNodeService.start(context)
                             BroadcastNode.start(context, settings)
                         },
-                        enabled = status !is BroadcastNode.Status.Running && status !is BroadcastNode.Status.Starting,
+                        enabled = !running,
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Text("Start broadcast")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  Start broadcast")
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = {
                             BroadcastNode.stop()
                             BroadcastNodeService.stop(context)
                         },
-                        enabled = status is BroadcastNode.Status.Running || status is BroadcastNode.Status.Starting,
+                        enabled = running,
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Text("Stop")
+                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  Stop")
                     }
                 }
 
-                val statusText = when (val s = status) {
-                    is BroadcastNode.Status.Idle -> "Stopped."
-                    is BroadcastNode.Status.Starting -> "Starting... complete the Microsoft sign-in if asked."
-                    is BroadcastNode.Status.Running -> {
-                        val who = s.gamertag?.let { " as $it" } ?: ""
-                        "Broadcasting$who. Friends can find \"${hostName.ifBlank { "OpenTogether" }}\" in the Bedrock friends list."
-                    }
-                    is BroadcastNode.Status.Failed -> "Failed: ${s.message}"
+                TextButton(onClick = { showLog = !showLog }) {
+                    Text(if (showLog) "Hide log" else "Show log")
                 }
-                Text(statusText, style = MaterialTheme.typography.bodyMedium)
-
-                val code = deviceCode
-                if (code != null) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                if (showLog) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                    ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .heightIn(max = 280.dp)
+                                .verticalScroll(rememberScrollState()),
                         ) {
-                            Text("Microsoft sign-in required", style = MaterialTheme.typography.titleMedium)
-                            Text("Open ${code.verificationUri} in a browser and enter this code:")
-                            Text(code.userCode, style = MaterialTheme.typography.headlineSmall)
+                            log.takeLast(40).forEach { line ->
+                                Text(
+                                    line,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            if (log.isEmpty()) {
+                                Text(
+                                    "Nothing logged yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Log", style = MaterialTheme.typography.titleMedium)
-                        log.takeLast(40).forEach { line ->
-                            Text(
-                                line,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-                    }
+@Composable
+private fun StatusCard(
+    status: BroadcastNode.Status,
+    hostName: String,
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val headline = when (status) {
+                is BroadcastNode.Status.Idle -> "Not broadcasting"
+                is BroadcastNode.Status.Starting -> "Starting..."
+                is BroadcastNode.Status.Running -> "On air"
+                is BroadcastNode.Status.Failed -> "Something broke"
+            }
+            Text(headline, style = MaterialTheme.typography.headlineSmall)
+            when (status) {
+                is BroadcastNode.Status.Idle -> Text(
+                    "Friends can't see you yet. Fill in the details below and start the broadcast.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                is BroadcastNode.Status.Starting -> Text(
+                    "Complete the Microsoft sign-in below if it asks.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                is BroadcastNode.Status.Running -> {
+                    val who = status.gamertag?.let { "Signed in as $it." } ?: ""
+                    Text(
+                        "$who Friends can find \"${hostName.ifBlank { "OpenTogether" }}\" in the Bedrock friends list.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                is BroadcastNode.Status.Failed -> Text(
+                    status.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
