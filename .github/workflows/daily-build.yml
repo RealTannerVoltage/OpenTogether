@@ -1,4 +1,4 @@
-name: Daily Android build
+name: Daily build
 
 on:
   schedule:
@@ -10,11 +10,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-android-build
+  group: daily-build
   cancel-in-progress: false
 
 jobs:
-  build:
+  android:
+    name: Android
     runs-on: ubuntu-latest
     env:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -77,3 +78,46 @@ jobs:
         env:
           TAG_NAME: ${{ steps.tag_version.outputs.name }}
         run: git push origin "refs/tags/$TAG_NAME"
+
+  desktop:
+    name: Desktop (${{ matrix.os-name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            os-name: linux
+          - os: windows-latest
+            os-name: windows
+    steps:
+      - name: Check out default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot
+
+      - name: Build desktop installers
+        shell: bash
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os-name }}
+          path: desktopApp/build/compose/binaries/main/
+          if-no-files-found: error
