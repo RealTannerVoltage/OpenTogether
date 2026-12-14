@@ -12,6 +12,7 @@ node_modules/
 *.p12
 *.key
 *.pem
+signing/
 
 # Headless host state and credentials
 opentogether-data/
