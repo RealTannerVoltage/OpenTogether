@@ -119,5 +119,56 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os-name }}
-          path: desktopApp/build/compose/binaries/main/
+          path: |
+            desktopApp/build/compose/binaries/main/deb/
+            desktopApp/build/compose/binaries/main/msi/
+            desktopApp/build/compose/binaries/main/exe/
           if-no-files-found: error
+
+  release:
+    name: Publish desktop release
+    needs: desktop
+    runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Read desktop package version
+        id: version
+        run: |
+          version=$(awk -F'"' '/packageVersion/ { print $2; exit }' desktopApp/build.gradle.kts)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Could not read a valid packageVersion from desktopApp/build.gradle.kts" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+
+      - name: Create or update desktop release
+        run: |
+          set -euo pipefail
+          tag="desktop-v${{ steps.version.outputs.version }}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" \
+              --target "$DEFAULT_BRANCH" \
+              --title "OpenTogether desktop ${{ steps.version.outputs.version }}" \
+              --notes "Desktop installers for Windows and Linux (built by the daily build workflow)."
+          fi

@@ -1,0 +1,48 @@
+# Maintainer: Tanner Voltage <tannervoltage@aol.com>
+pkgname=opentogether
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Kotlin Multiplatform Compose client for configuring and controlling a headless MCXboxBroadcast standalone host'
+arch=('x86_64')
+url='https://github.com/RealTannerVoltage/OpenTogether'
+license=('MIT')
+depends=('gtk3' 'libxtst' 'fontconfig')
+makedepends=('jdk17-openjdk')
+conflicts=('opentogether-bin')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/RealTannerVoltage/OpenTogether/archive/refs/tags/desktop-v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  # Verify the icon asset needed by package() is present
+  test -f "$srcdir/OpenTogether-desktop-v$pkgver/assets/icon.png"
+}
+
+build() {
+  cd "$srcdir/OpenTogether-desktop-v$pkgver"
+  ./gradlew :desktopApp:createDistributable --no-daemon
+}
+
+package() {
+  cd "$srcdir/OpenTogether-desktop-v$pkgver"
+
+  install -d "$pkgdir/opt"
+  cp -r "desktopApp/build/compose/binaries/main/app/OpenTogether" "$pkgdir/opt/opentogether"
+
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/opentogether" <<'LAUNCHER'
+#!/bin/sh
+exec /opt/opentogether/bin/OpenTogether "$@"
+LAUNCHER
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/opentogether.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=OpenTogether
+Comment=Configure and control a headless MCXboxBroadcast standalone host
+Exec=/usr/bin/opentogether
+Icon=opentogether
+Terminal=false
+Categories=Network;Game;
+DESKTOP
+
+  install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/opentogether.png"
+}
