@@ -102,4 +102,4 @@ Shoutout to the whole (tiny) crew behind this thing:
 OpenTogether is licensed under the GNU General Public License v3.0. It incorporates source from [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster), which is also GPL-3.0 licensed by rtm516 and contributors; those portions remain under their upstream license with modifications documented in the source.
 
 ## Footnotes
-> \* adding your name is not suitable enough to be a change, you at least need to do something like make an asset, change a line of code, or fix spellings
+> \* adding your name is not suitable enough to be a change, you at least need to do something like make an asset, change a line of code, or fix spellings. show up with a name-only PR and you will be hearing "brother. you did *absolutely nothing!*" in the review comments
