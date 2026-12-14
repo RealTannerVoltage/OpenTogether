@@ -19,11 +19,13 @@ kotlin {
         commonMain.dependencies {
             val composeVersion = libs.versions.compose.get()
             val material3Version = libs.versions.material3.get()
-            implementation("org.jetbrains.compose.runtime:runtime:$composeVersion")
-            implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
-            implementation("org.jetbrains.compose.material3:material3:$material3Version")
-            implementation("org.jetbrains.compose.ui:ui:$composeVersion")
-            implementation(libs.kotlinx.coroutines.core)
+            // api so that the Android and desktop apps can build their own
+            // Compose screens on top of the shared UI module.
+            api("org.jetbrains.compose.runtime:runtime:$composeVersion")
+            api("org.jetbrains.compose.foundation:foundation:$composeVersion")
+            api("org.jetbrains.compose.material3:material3:$material3Version")
+            api("org.jetbrains.compose.ui:ui:$composeVersion")
+            api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
         androidMain.dependencies {

@@ -9,7 +9,9 @@ android {
 
     defaultConfig {
         applicationId = "io.github.realtannervoltage.android"
-        minSdk = 24
+        // Android 9+. The vendored MCXboxBroadcast core was adapted to run
+        // without java.net.http (Android 14+) via a connection-based fallback.
+        minSdk = 28
         targetSdk = 37
         versionCode = rootProject.property("androidVersionCode").toString().toInt()
         versionName = if (rootProject.hasProperty("androidVersionName")) {
@@ -26,5 +28,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":broadcaster"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.android)
 }

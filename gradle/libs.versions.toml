@@ -6,6 +6,13 @@ agp = "9.3.1"
 serialization = "1.9.0"
 coroutines = "1.10.2"
 activityCompose = "1.12.2"
+gson = "2.11.0"
+java-websocket = "1.5.3"
+minecraftauth = "5.0.2"
+protocol-codec = "3.0.0.Beta15-SNAPSHOT"
+nethernet-transport = "2.0.0.CR6-SNAPSHOT"
+sqlite = "3.50.2.0"
+configurate = "4.2.0-GeyserMC-SNAPSHOT"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -13,6 +20,15 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 junit = { module = "junit:junit", version = "4.13.2" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+java-websocket = { module = "org.java-websocket:Java-WebSocket", version.ref = "java-websocket" }
+minecraftauth = { module = "net.raphimc:MinecraftAuth", version.ref = "minecraftauth" }
+protocol-codec = { module = "org.cloudburstmc.protocol:bedrock-codec", version.ref = "protocol-codec" }
+nethernet-transport = { module = "org.cloudburstmc.netty:netty-transport-nethernet", version.ref = "nethernet-transport" }
+sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
+configurate-interface-ap = { module = "org.spongepowered:configurate-extra-interface-ap", version.ref = "configurate" }
+configurate-interface = { module = "org.spongepowered:configurate-extra-interface", version.ref = "configurate" }
+configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
