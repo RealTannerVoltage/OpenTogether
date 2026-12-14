@@ -88,6 +88,14 @@ All `/api/v1/*` endpoints require `Authorization: Bearer <token>`.
 | POST | `/api/v1/broadcast/stop` | Stop the broadcast |
 | GET | `/health` | Local health check |
 
+## Thanks
+
+Shoutout to the whole (tiny) crew behind this thing:
+
+- [RealTannerVoltage](https://github.com/RealTannerVoltage): the human who made this happen
+- [mistral-vibe](https://github.com/apps/mistral-vibe): the AI pair programmer who typed a suspicious amount of the code
+- [github-actions[bot]](https://github.com/github-actions): builds it every single day without ever complaining
+
 ## License
 
 OpenTogether is licensed under the GNU General Public License v3.0. It incorporates source from [MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster), which is also GPL-3.0 licensed by rtm516 and contributors; those portions remain under their upstream license with modifications documented in the source.
