@@ -30,4 +30,6 @@ dependencies {
     // on needs java.lang.reflect.AnnotatedType, which Android has never
     // shipped, so it's gone: ConfigLoader maps the YAML by hand now.
     api(libs.snakeyaml)
+
+    testImplementation(libs.junit)
 }

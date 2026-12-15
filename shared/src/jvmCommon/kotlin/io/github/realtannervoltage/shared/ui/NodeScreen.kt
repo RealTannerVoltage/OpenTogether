@@ -1,25 +1,41 @@
 package io.github.realtannervoltage.shared.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -29,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,12 +54,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.node.NodeSettings
 import io.github.realtannervoltage.shared.node.loadNodeSettings
+import io.github.realtannervoltage.shared.node.microsoftDeviceSignInUrl
 import io.github.realtannervoltage.shared.node.saveNodeSettings
 import java.io.File
 
@@ -56,10 +90,19 @@ private val twoColumnBreakpoint = 840.dp
 
 private val maxContentWidth = 1100.dp
 
+private enum class NodeTab { Home, About }
+
+/**
+ * URLs that show up in log lines come from the engine, not the user, so
+ * they get turned into real links instead of decoration.
+ */
+private val urlRegex = Regex("https?://\\S+")
+
 /**
  * The one screen both apps show: node status, sign-in code, settings, and
  * the log. The host app wires up [startBroadcast] and [stopBroadcast]; on
- * Android that also kicks off the foreground service.
+ * Android that also kicks off the foreground service. [officialBuild] and
+ * [appVersion] feed the About screen; null means the host couldn't tell.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +110,8 @@ fun NodeScreen(
     baseDir: File,
     startBroadcast: (NodeSettings) -> Unit,
     stopBroadcast: () -> Unit,
+    officialBuild: Boolean? = null,
+    appVersion: String? = null,
 ) {
     val saved = remember { loadNodeSettings(baseDir) }
 
@@ -78,6 +123,7 @@ fun NodeScreen(
     var maxPlayers by remember { mutableStateOf(saved.maxPlayers.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showLog by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(NodeTab.Home) }
 
     val status by NodeEngine.status.collectAsState()
     val deviceCode by NodeEngine.deviceCode.collectAsState()
@@ -172,10 +218,17 @@ fun NodeScreen(
         }
 
         validationError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Button(
                 onClick = {
                     val settings = currentSettings() ?: return@Button
@@ -183,16 +236,35 @@ fun NodeScreen(
                     startBroadcast(settings)
                 },
                 enabled = !running,
-                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
             ) {
-                Text("Start broadcast")
+                Text(
+                    "Start broadcast",
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
-            Button(
+            OutlinedButton(
                 onClick = stopBroadcast,
                 enabled = running,
-                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.large,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
             ) {
-                Text("Stop")
+                Text(
+                    "Stop",
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }
@@ -209,19 +281,54 @@ fun NodeScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("OpenTogether") },
+                title = { Text(if (tab == NodeTab.About) "About" else "OpenTogether") },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == NodeTab.Home,
+                    onClick = { tab = NodeTab.Home },
+                    icon = { HomeGlyph() },
+                    label = { Text("Home") },
+                )
+                NavigationBarItem(
+                    selected = tab == NodeTab.About,
+                    onClick = { tab = NodeTab.About },
+                    icon = { InfoGlyph() },
+                    label = { Text("About") },
+                )
+            }
+        },
     ) { padding ->
-        Surface(modifier = Modifier.fillMaxSize()) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-            ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            if (tab == NodeTab.About) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = if (maxWidth >= twoColumnBreakpoint) 32.dp else 0.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth(),
+                    ) {
+                        AboutScreen(
+                            officialBuild = officialBuild,
+                            appVersion = appVersion,
+                            baseDir = baseDir,
+                        )
+                    }
+                }
+            } else {
                 val twoColumns = maxWidth >= twoColumnBreakpoint
                 val horizontalPadding = if (twoColumns) 32.dp else 20.dp
 
@@ -276,25 +383,163 @@ private fun SectionLabel(text: String) {
     )
 }
 
+/**
+ * The bottom nav icons, hand-drawn on a canvas so neither app has to drag
+ * in an icon library for two glyphs. Tint follows LocalContentColor, which
+ * NavigationBarItem sets for both the selected and sleeping states.
+ */
+@Composable
+private fun HomeGlyph() {
+    val tint = LocalContentColor.current
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val roof = Path().apply {
+            moveTo(w * 0.5f, w * 0.12f)
+            lineTo(w * 0.9f, w * 0.44f)
+            lineTo(w * 0.78f, w * 0.44f)
+            lineTo(w * 0.5f, w * 0.23f)
+            lineTo(w * 0.22f, w * 0.44f)
+            lineTo(w * 0.1f, w * 0.44f)
+            close()
+        }
+        drawPath(roof, tint)
+        val body = Path().apply {
+            moveTo(w * 0.18f, w * 0.5f)
+            lineTo(w * 0.18f, w * 0.86f)
+            lineTo(w * 0.42f, w * 0.86f)
+            lineTo(w * 0.42f, w * 0.64f)
+            lineTo(w * 0.58f, w * 0.64f)
+            lineTo(w * 0.58f, w * 0.86f)
+            lineTo(w * 0.82f, w * 0.86f)
+            lineTo(w * 0.82f, w * 0.5f)
+            close()
+        }
+        drawPath(body, tint)
+    }
+}
+
+@Composable
+private fun InfoGlyph() {
+    val tint = LocalContentColor.current
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        drawCircle(tint, radius = w * 0.42f, style = Stroke(width = w / 12f))
+        drawCircle(tint, radius = w / 13f, center = Offset(w * 0.5f, w * 0.32f))
+        drawRoundRect(
+            tint,
+            topLeft = Offset(w * 0.44f, w * 0.45f),
+            size = Size(w * 0.12f, w * 0.32f),
+            cornerRadius = CornerRadius(w * 0.06f),
+        )
+    }
+}
+
+/**
+ * The little light next to the status headline. [pulse] makes it breathe,
+ * which is the closest a status dot gets to looking busy.
+ */
+@Composable
+private fun StatusDot(color: Color, pulse: Boolean) {
+    val alpha = if (pulse) {
+        val transition = rememberInfiniteTransition(label = "statusPulse")
+        val pulsing by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            label = "statusPulseAlpha",
+        )
+        pulsing
+    } else {
+        1f
+    }
+    Box(
+        modifier = Modifier
+            .size(12.dp)
+            .graphicsLayer(alpha = alpha)
+            .background(color, CircleShape),
+    )
+}
+
 @Composable
 private fun SignInCard(code: NodeEngine.DeviceCode) {
+    val uriHandler = LocalUriHandler.current
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Microsoft sign-in", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Open ${code.verificationUri} in a browser and enter this code:",
+                "Open this URL in a browser (any device works) or tap it, and enter the code before it expires:",
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                code.userCode,
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = FontFamily.Monospace,
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        buildAnnotatedString {
+                            withLink(urlLink(code.verificationUri)) { append(code.verificationUri) }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        code.userCode,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+            Button(
+                onClick = { uriHandler.openUri(microsoftDeviceSignInUrl(code.userCode)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Open in browser")
+            }
         }
     }
+}
+
+/**
+ * A tappable URL styled like one. Clicks land in the browser through the
+ * default link handler, no per-platform wiring required.
+ */
+@Composable
+private fun urlLink(url: String): LinkAnnotation.Url = LinkAnnotation.Url(
+    url,
+    TextLinkStyles(
+        SpanStyle(
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline,
+        ),
+    ),
+)
+
+/**
+ * Turns every engine-provided URL in a log line into a real link. User
+ * typed stuff never flows through here, so nothing gets linkified by
+ * accident.
+ */
+@Composable
+private fun logLineWithLinks(line: String): AnnotatedString = buildAnnotatedString {
+    var consumed = 0
+    for (match in urlRegex.findAll(line)) {
+        append(line.substring(consumed, match.range.first))
+        withLink(urlLink(match.value)) { append(match.value) }
+        consumed = match.range.last + 1
+    }
+    if (consumed < line.length) append(line.substring(consumed))
 }
 
 @Composable
@@ -313,7 +558,7 @@ private fun LogCard(log: List<String>) {
         ) {
             log.takeLast(40).forEach { line ->
                 Text(
-                    line,
+                    logLineWithLinks(line),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -334,44 +579,64 @@ private fun StatusCard(
     status: NodeEngine.Status,
     hostName: String,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    val container = when (status) {
+        is NodeEngine.Status.Running -> MaterialTheme.colorScheme.primaryContainer
+        is NodeEngine.Status.Starting -> MaterialTheme.colorScheme.secondaryContainer
+        is NodeEngine.Status.Failed -> MaterialTheme.colorScheme.errorContainer
+        is NodeEngine.Status.Idle -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val onContainer = when (status) {
+        is NodeEngine.Status.Running -> MaterialTheme.colorScheme.onPrimaryContainer
+        is NodeEngine.Status.Starting -> MaterialTheme.colorScheme.onSecondaryContainer
+        is NodeEngine.Status.Failed -> MaterialTheme.colorScheme.onErrorContainer
+        is NodeEngine.Status.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val dot = when (status) {
+        is NodeEngine.Status.Running -> MaterialTheme.colorScheme.primary
+        is NodeEngine.Status.Starting -> MaterialTheme.colorScheme.tertiary
+        is NodeEngine.Status.Failed -> MaterialTheme.colorScheme.error
+        is NodeEngine.Status.Idle -> MaterialTheme.colorScheme.outline
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container),
+    ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val headline = when (status) {
-                is NodeEngine.Status.Idle -> "Not broadcasting"
-                is NodeEngine.Status.Starting -> "Starting..."
-                is NodeEngine.Status.Running -> "On air"
-                is NodeEngine.Status.Failed -> "Something broke"
-            }
-            Text(headline, style = MaterialTheme.typography.headlineSmall)
-            when (status) {
-                is NodeEngine.Status.Idle -> Text(
-                    "Friends can't see you yet. Fill in the details below and start the broadcast.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                is NodeEngine.Status.Starting -> Text(
-                    "Complete the Microsoft sign-in below if it asks.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                is NodeEngine.Status.Running -> {
-                    val who = status.gamertag?.let { "Signed in as $it." } ?: ""
-                    Text(
-                        "$who Friends can find \"${hostName.ifBlank { "OpenTogether" }}\" in the Bedrock friends list.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusDot(dot, pulse = status is NodeEngine.Status.Running || status is NodeEngine.Status.Starting)
+                val headline = when (status) {
+                    is NodeEngine.Status.Idle -> "Not broadcasting"
+                    is NodeEngine.Status.Starting -> "Starting..."
+                    is NodeEngine.Status.Running -> "On air"
+                    is NodeEngine.Status.Failed -> "Something broke"
                 }
-                is NodeEngine.Status.Failed -> Text(
-                    status.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Text(headline, style = MaterialTheme.typography.headlineSmall)
             }
+            val description = when (status) {
+                is NodeEngine.Status.Idle ->
+                    "Friends can't see you yet. Fill in the details below and start the broadcast."
+                is NodeEngine.Status.Starting ->
+                    "Complete the Microsoft sign-in below if it asks."
+                is NodeEngine.Status.Running -> {
+                    val who = status.gamertag?.let { "Signed in as $it. " } ?: ""
+                    "$who Friends can find \"${hostName.ifBlank { "OpenTogether" }}\" in the Bedrock friends list."
+                }
+                is NodeEngine.Status.Failed -> status.message
+            }
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = onContainer,
+            )
         }
     }
 }

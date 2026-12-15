@@ -113,6 +113,14 @@ public class FriendManager {
      * @return True if the friend was added, false if they are already a friend
      */
     public boolean addIfRequired(String xuid, String gamertag) {
+        // OpenTable modification: friend adding is Xbox-profile-only territory.
+        // Without an XUID or gamertag there is nothing to add, and pretending
+        // otherwise just fires garbage requests at the friends API.
+        if (xuid == null || gamertag == null) {
+            logger.debug("Skipping friend add for " + xuid + " (" + gamertag + "): the account has no Xbox profile data");
+            return false;
+        }
+
         // Check if they are already in the list to be added
         if (toAdd.containsKey(xuid)) {
             return false;

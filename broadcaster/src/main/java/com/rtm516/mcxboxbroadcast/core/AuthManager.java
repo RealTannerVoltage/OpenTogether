@@ -12,6 +12,7 @@ import net.raphimc.minecraftauth.msa.model.MsaDeviceCode;
 import net.raphimc.minecraftauth.msa.service.impl.DeviceCodeMsaAuthService;
 import net.raphimc.minecraftauth.util.MinecraftAuth4To5Migrator;
 import net.raphimc.minecraftauth.util.http.exception.InformativeHttpRequestException;
+import net.raphimc.minecraftauth.xbl.model.XblUserProfile;
 
 import java.io.IOException;
 import java.util.function.Consumer;
@@ -153,13 +154,27 @@ public class AuthManager {
             // Requesting up-to-date tokens will automatically refresh them if expired
             authManager.getXboxLiveXstsToken().getUpToDate();
             authManager.getPlayFabToken().getUpToDate();
-            authManager.getXboxUserProfile().getUpToDate();
         } catch (InformativeHttpRequestException e) {
             if (e.getMessage().contains("agecheck")) {
                 throw new AgeVerificationException("Authentication failed due to age verification requirement", e);
             } else {
                 throw e; // Rethrow if it's a different error
             }
+        }
+
+        // OpenTable modification: the Xbox profile is optional account data. Some
+        // Microsoft accounts have no XBL profile at all, and on the rest it can
+        // still be missing while it loads. Failing to fetch one is not an auth
+        // failure, so say so and keep going without it.
+        try {
+            authManager.getXboxUserProfile().getUpToDate();
+        } catch (InformativeHttpRequestException e) {
+            if (e.getMessage().contains("agecheck")) {
+                throw new AgeVerificationException("Authentication failed due to age verification requirement", e);
+            }
+            logger.warn("No Xbox profile available (" + e.getMessage() + "), continuing without a gamertag");
+        } catch (Exception e) {
+            logger.warn("No Xbox profile available (" + e + "), continuing without a gamertag");
         }
     }
 
@@ -218,20 +233,74 @@ public class AuthManager {
     }
 
     /**
+     * OpenTable modification: force a fresh Xbox Live XSTS token even if the
+     * cached one doesn't think it is expired yet. RTA answers HTTP 401 when
+     * the token is stale or revoked, and Holder.getUpToDate() happily hands
+     * such a token back because its own clock says it is still good.
+     *
+     * @throws IOException If Xbox refuses to issue a fresh token
+     */
+    public void forceRefreshXstsToken() throws IOException {
+        if (authManager == null) {
+            logger.debug("Not signed in yet, so there is no Xbox token to refresh");
+            return;
+        }
+        authManager.getXboxLiveXstsToken().refresh();
+    }
+
+    /**
      * Get the Gamertag of the current user
      *
-     * @return The Gamertag of the current user
+     * @return The Gamertag of the current user, or null when the account has no Xbox profile (yet)
      */
     public String getGamertag() {
-        return authManager.getXboxUserProfile().getCached().getSettings().get("Gamertag");
+        return gamertagOf(cachedXboxProfile());
     }
 
     /**
      * Get the XUID of the current user
      *
-     * @return The XUID of the current user
+     * @return The XUID of the current user, or null when the account has no Xbox profile (yet)
      */
     public String getXuid() {
-        return authManager.getXboxUserProfile().getCached().getId();
+        return xuidOf(cachedXboxProfile());
+    }
+
+    /**
+     * OpenTable modification of upstream code: an Xbox profile is optional
+     * account data. The holder behind it returns null while the profile is
+     * still loading and forever for accounts that simply don't have one, so
+     * callers get null instead of a NullPointerException.
+     */
+    private XblUserProfile cachedXboxProfile() {
+        if (authManager == null) {
+            logger.debug("Not signed in yet, so there is no Xbox profile to read");
+            return null;
+        }
+        return authManager.getXboxUserProfile().getCached();
+    }
+
+    /**
+     * Read the Gamertag off a cached profile without assuming it exists.
+     * Never invents a gamertag when the profile or the setting is missing.
+     *
+     * @param profile The cached Xbox profile, may be null
+     * @return The Gamertag, or null when there isn't one
+     */
+    public static String gamertagOf(XblUserProfile profile) {
+        if (profile == null || profile.getSettings() == null) {
+            return null;
+        }
+        return profile.getSettings().get("Gamertag");
+    }
+
+    /**
+     * Read the XUID off a cached profile without assuming it exists.
+     *
+     * @param profile The cached Xbox profile, may be null
+     * @return The XUID, or null when there isn't one
+     */
+    public static String xuidOf(XblUserProfile profile) {
+        return profile == null ? null : profile.getId();
     }
 }

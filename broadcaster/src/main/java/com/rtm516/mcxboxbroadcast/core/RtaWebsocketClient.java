@@ -1,5 +1,6 @@
 package com.rtm516.mcxboxbroadcast.core;
 
+import com.rtm516.mcxboxbroadcast.core.exceptions.RtaAuthException;
 import com.rtm516.mcxboxbroadcast.core.exceptions.SessionUpdateException;
 import com.rtm516.mcxboxbroadcast.core.models.ws.MessageType;
 import org.java_websocket.client.WebSocketClient;
@@ -87,6 +88,11 @@ public class RtaWebsocketClient extends WebSocketClient {
 
                     // Let xbox know we want friend updates
                     send("[1,2,\"https://social.xboxlive.com/users/xuid(" + this.xuid + ")/friends\"]");
+                } else if (!connectionIdFuture.isDone() && ((Double) parts[1]).intValue() == 1 && ((Double) parts[2]).intValue() != 0) {
+                    // OpenTable modification: a rejected session-directory
+                    // subscribe would otherwise sit there until the timeout.
+                    // Fail now so the retry loop can get on with it.
+                    connectionIdFuture.completeExceptionally(new Exception("RTA Websocket [" + connectionId + "] session subscribe failed: " + message));
                 }
                 break;
             case Unsubscribe:
@@ -125,12 +131,43 @@ public class RtaWebsocketClient extends WebSocketClient {
      */
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        // OpenTable modification: "disconnected" alone gives a bug report
+        // nothing to chew on, so the close code and reason ride along, and
+        // losing the socket before the connectionId is worth a warn, not
+        // a debug line nobody will ever see.
+        String reasonString = reason == null ? "" : reason;
         if (!connectionIdFuture.isDone()) {
-            connectionIdFuture.completeExceptionally(new Exception("RTA Websocket [" + connectionId + "] disconnected before connectionId was received"));
+            RtaAuthException authRejection = authRejectionFor(code, reasonString);
+            if (authRejection != null) {
+                // No tokens or headers in this message, just the verdict
+                logger.warn(authRejection.getMessage());
+                connectionIdFuture.completeExceptionally(authRejection);
+            } else {
+                String detail = "RTA Websocket [" + connectionId + "] disconnected before connectionId was received (code " + code + (reasonString.isEmpty() ? "" : ": " + reasonString) + ")";
+                connectionIdFuture.completeExceptionally(new Exception(detail));
+                logger.warn(detail);
+            }
         }
 
-        String reasonString = reason.isEmpty() && code == 1000 ? "Normal close" : reason;
-        logger.debug("RTA Websocket [" + connectionId + "] disconnected: " + reasonString + " (" + code + ")");
+        String reasonDisplay = reasonString.isEmpty() && code == 1000 ? "Normal close" : reasonString;
+        logger.debug("RTA Websocket [" + connectionId + "] disconnected: " + reasonDisplay + " (" + code + ")");
+    }
+
+    /**
+     * OpenTable modification: java-websocket reports a rejected HTTP upgrade
+     * as close code 1002 with the status line in the reason. A 401 there
+     * means Xbox refused our Authorization header, which is an authentication
+     * failure and deserves its own exception type.
+     *
+     * @param code   The websocket close code
+     * @param reason The close reason from the handshake, may be null
+     * @return The auth exception, or null when this was not a 401 rejection
+     */
+    public static RtaAuthException authRejectionFor(int code, String reason) {
+        if (code == 1002 && reason != null && reason.contains("401")) {
+            return new RtaAuthException("RTA authentication was rejected (401 Unauthorized). The Xbox sign-in token is missing, stale or revoked.");
+        }
+        return null;
     }
 
     /**

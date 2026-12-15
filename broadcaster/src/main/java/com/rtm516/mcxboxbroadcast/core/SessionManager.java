@@ -643,14 +643,18 @@ public class SessionManager extends SessionManagerCore {
             List<String> messages = new ArrayList<>();
 
             messages.add("Primary Session:");
-            messages.add(" - Gamertag: " + getGamertag());
+            // OpenTable modification: the gamertag is optional account data,
+            // print what is actually known instead of the string "null"
+            String gamertag = getGamertag();
+            messages.add(" - Gamertag: " + (gamertag != null ? gamertag : "(no Xbox profile)"));
             messages.add("   Friends: " + socialSummary().targetFriendCount() + "/" + Constants.MAX_FRIENDS);
 
             if (!subSessionManagers.isEmpty()) {
                 messages.add("Sub-sessions: (" + subSessionManagers.size() + ")");
                 for (Map.Entry<String, SubSessionManager> subSession : subSessionManagers.entrySet()) {
+                    String subGamertag = subSession.getValue().getGamertag();
                     messages.add(" - ID: " + subSession.getKey());
-                    messages.add("   Gamertag: " + subSession.getValue().getGamertag());
+                    messages.add("   Gamertag: " + (subGamertag != null ? subGamertag : "(no Xbox profile)"));
                     messages.add("   Friends: " + subSession.getValue().socialSummary().targetFriendCount() + "/" + Constants.MAX_FRIENDS);
                 }
             } else {
