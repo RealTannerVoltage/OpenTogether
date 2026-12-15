@@ -6,6 +6,12 @@ on:
     # When daylight saving kicks in it drifts to 4:00 AM PDT. C'est la vie.
     - cron: "0 11 * * *"
   workflow_dispatch:
+  push:
+    # stable releases ride on tags: any tag not named dev-* is a stable build,
+    # every dev-* tag is a prerelease. the ignore here also stops the workflow
+    # from re-triggering on the tags its own dev releases create.
+    tags-ignore:
+      - "dev-*"
 
 permissions:
   contents: write
@@ -14,9 +20,56 @@ concurrency:
   group: dev-build-${{ github.ref_name }}
   cancel-in-progress: true
 
+env:
+  # stable means a tag push with a name that isn't dev-*. schedule, dispatch
+  # and plain branch refs are all dev/beta builds.
+  IS_STABLE: ${{ github.ref_type == 'tag' && !startsWith(github.ref_name, 'dev-') }}
+
 jobs:
+  gate:
+    name: Anything new since last run?
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: Check out the ref that triggered the run
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Stop the daily run when nobody committed anything
+        id: check
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # tag pushes and manual runs are on purpose, those always build
+          if [[ "$EVENT" != "schedule" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # the bot leaves [skip ci] droppings behind (version bumps, credits
+          # refreshes). if there is nothing else since the last one, yesterday's
+          # build is still today's build, so everybody back to bed.
+          last_bot=$(git log --format=%H -1 --author='github-actions\[bot\]' --grep='\[skip ci\]' HEAD || true)
+          if [[ -z "$last_bot" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          new_commits=$(git rev-list --count "$last_bot..HEAD")
+          echo "commits since the last bot drop: $new_commits"
+          if [[ "$new_commits" -gt 0 ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
   headless-test:
     name: Headless test (DonutSMP)
+    needs: gate
+    if: needs.gate.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out branch that triggered the run
@@ -40,6 +93,7 @@ jobs:
         run: ./gradlew :shared:updateBuiltinCredits
 
       - name: Commit refreshed builtin credits
+        if: env.IS_STABLE != 'true'
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}
@@ -65,6 +119,8 @@ jobs:
 
   android:
     name: Android
+    needs: gate
+    if: needs.gate.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     env:
       BRANCH: ${{ github.ref_name }}
@@ -84,8 +140,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Bump branch version code by 10
-        id: branch_version
+      - name: Figure out the version
+        id: version
         shell: bash
         run: |
           set -euo pipefail
@@ -94,17 +150,29 @@ jobs:
             echo "androidVersionCode must be a positive integer" >&2
             exit 1
           fi
-          branch_code=$((current_code + 10))
-          sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
+          if [[ "$IS_STABLE" == "true" ]]; then
+            # stable version codes end in 1, sitting one above the dev codes of
+            # the same era (dev ends in 0). tags are carved in stone, so no
+            # committing anything here.
+            stable_code=$((current_code / 10 * 10 + 1))
+            echo "version_code=$stable_code" >> "$GITHUB_OUTPUT"
+            echo "version_name=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            # dev/beta version codes end in 0: jump to the next multiple of 10
+            # above the current one, which also self-heals any stray value
+            branch_code=$((current_code / 10 * 10 + 10))
+            sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gradle.properties
-          # [skip ci] so the bump commit doesn't retrigger this whole circus
-          git commit -m "ci: bump Android version code to $branch_code [skip ci]"
-          git push origin "HEAD:refs/heads/$BRANCH"
-          echo "branch_code=$branch_code" >> "$GITHUB_OUTPUT"
-          echo "version_name=dev-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add gradle.properties
+            # [skip ci] so the bump commit doesn't retrigger this whole circus
+            git commit -m "ci: bump Android version code to $branch_code [skip ci]"
+            git push origin "HEAD:refs/heads/$BRANCH"
+            echo "version_code=$branch_code" >> "$GITHUB_OUTPUT"
+            # 7 hex chars, the same short-hash flavor GitHub itself serves
+            echo "version_name=dev-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Decode signing keystore
         env:
@@ -122,40 +190,53 @@ jobs:
 
       - name: Build Android app
         env:
-          VERSION_NAME: ${{ steps.branch_version.outputs.version_name }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
-        run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME"
+        run: ./gradlew :androidApp:assembleRelease "-PandroidVersionName=$VERSION_NAME" "-PandroidVersionCode=$VERSION_CODE"
 
-      - name: Pick the dev tag for this branch
+      - name: Pick the release tag for this ref
         shell: bash
         run: |
           set -euo pipefail
-          # main gets the plain "dev" tag, every other branch gets its own
-          # "dev-<branch>" tag so they don't stomp on each other's builds
-          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
-            tag="dev"
+          if [[ "$IS_STABLE" == "true" ]]; then
+            # a stable tag is its own release, e.g. 1.0.0-rc1
+            tag="$BRANCH"
           else
+            # dev-* is the norm for build names now. master used to hog the
+            # plain "dev" tag, but that shape doesn't start with dev- so it
+            # would read as stable under the new rules.
             tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
           fi
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
-      - name: Upload Android APK to the dev release
+      - name: Upload Android APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          title="Dev build"
-          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
-            title="Dev build (branch: $BRANCH)"
+          if [[ "$IS_STABLE" == "true" ]]; then
+            title="OpenTogether $RELEASE_TAG"
+            notes="Stable build of $RELEASE_TAG."
+            # the tag already exists, don't ask gh to point it anywhere
+            gh release create "$RELEASE_TAG" --verify-tag \
+              --title "$title" \
+              --notes "$notes" 2>/dev/null || true
+            gh release edit "$RELEASE_TAG" --prerelease=false --title "$title" 2>/dev/null || true
+          else
+            title="Dev build"
+            if [[ "$BRANCH" != "master" ]]; then
+              title="Dev build (branch: $BRANCH)"
+            fi
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "$title" \
+              --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+            # the release already exists on most runs; keep its title and
+            # prerelease status in line with the branch anyway
+            gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           fi
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "$title" \
-            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
-          # the release already exists on most runs; keep its title and
-          # prerelease status in line with the branch anyway
-          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
               exit 0
@@ -167,6 +248,8 @@ jobs:
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
+    needs: gate
+    if: needs.gate.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
     env:
       BRANCH: ${{ github.ref_name }}
@@ -207,20 +290,20 @@ jobs:
         shell: bash
         run: ./gradlew :desktopApp:packageDistributionForCurrentOS
 
-      - name: Pick the dev tag for this branch
+      - name: Pick the release tag for this ref
         shell: bash
         run: |
           set -euo pipefail
-          # same rule as the Android job: main gets "dev", everyone else
-          # gets their own "dev-<branch>" tag
-          if [[ "$BRANCH" == "master" || "$BRANCH" == "main" ]]; then
-            tag="dev"
+          # same rule as the Android job: stable tags release under their own
+          # name, dev builds live under dev-<branch>
+          if [[ "$IS_STABLE" == "true" ]]; then
+            tag="$BRANCH"
           else
             tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
           fi
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
-      - name: Upload desktop builds to the dev release
+      - name: Upload desktop builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -231,14 +314,23 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
-          title="Dev build"
-          if [[ "$BRANCH" != "master" && "$BRANCH" != "main" ]]; then
-            title="Dev build (branch: $BRANCH)"
+          if [[ "$IS_STABLE" == "true" ]]; then
+            title="OpenTogether $RELEASE_TAG"
+            notes="Stable build of $RELEASE_TAG."
+            gh release create "$RELEASE_TAG" --verify-tag \
+              --title "$title" \
+              --notes "$notes" 2>/dev/null || true
+            gh release edit "$RELEASE_TAG" --prerelease=false --title "$title" 2>/dev/null || true
+          else
+            title="Dev build"
+            if [[ "$BRANCH" != "master" ]]; then
+              title="Dev build (branch: $BRANCH)"
+            fi
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "$title" \
+              --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+            gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           fi
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "$title" \
-            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
-          gh release edit "$RELEASE_TAG" --prerelease --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" $files --clobber; then
               exit 0
