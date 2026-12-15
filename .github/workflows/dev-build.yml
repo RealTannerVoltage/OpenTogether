@@ -6,12 +6,6 @@ on:
     # When daylight saving kicks in it drifts to 4:00 AM PDT. C'est la vie.
     - cron: "0 11 * * *"
   workflow_dispatch:
-  push:
-    # branch pushes only. tags are a different circus over in tag-build.yml.
-    # the bot's own dev-* release tags never trigger anything anyway, because
-    # events made with GITHUB_TOKEN don't start workflows.
-    branches:
-      - "**"
 
 permissions:
   contents: write
