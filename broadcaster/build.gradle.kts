@@ -26,7 +26,8 @@ dependencies {
     // runtime classpath.
     compileOnly(libs.sqlite)
 
-    annotationProcessor(libs.configurate.`interface`.ap)
-    api(libs.configurate.`interface`)
-    implementation(libs.configurate.yaml)
+    // snakeyaml parses the config. The configurate stack it used to ride in
+    // on needs java.lang.reflect.AnnotatedType, which Android has never
+    // shipped, so it's gone: ConfigLoader maps the YAML by hand now.
+    api(libs.snakeyaml)
 }

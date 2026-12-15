@@ -174,9 +174,40 @@ object NodeEngine {
             }, interval, interval, TimeUnit.SECONDS)
         } catch (t: Throwable) {
             LanBroadcaster.stop()
-            appendLog("Node failed: ${t.message ?: t.javaClass.simpleName}")
-            _status.value = Status.Failed(t.message ?: "Unknown error")
+            logFailure(t)
+            _status.value = Status.Failed(describe(t))
         }
+    }
+
+    /**
+     * "Something broke" is not a bug report. Drop the exception class, the
+     * message and a stack sample into the on-screen log so a crash actually
+     * says which class, library or dependency it came from.
+     */
+    private fun logFailure(t: Throwable) {
+        var current: Throwable? = t
+        var depth = 0
+        while (current != null && depth < 5) {
+            appendLog(if (depth == 0) {
+                "Node failed: ${current.javaClass.name}: ${current.message ?: "(no message)"}"
+            } else {
+                "Caused by: ${current.javaClass.name}: ${current.message ?: "(no message)"}"
+            })
+            current.stackTrace.take(10).forEach { appendLog("    at $it") }
+            current = current.cause?.takeIf { it !== current }
+            depth++
+        }
+    }
+
+    /** One-line summary of the deepest cause, for the status card. */
+    private fun describe(t: Throwable): String {
+        var cause: Throwable = t
+        while (cause.cause?.let { it !== cause } == true) {
+            cause = cause.cause!!
+        }
+        val name = cause.javaClass.simpleName.ifBlank { cause.javaClass.name }
+        val message = cause.message ?: "no message"
+        return "$name: $message"
     }
 
     private fun restart(baseDir: File, settings: NodeSettings) {
