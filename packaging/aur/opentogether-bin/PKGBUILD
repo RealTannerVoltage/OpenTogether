@@ -9,7 +9,7 @@ license=('MIT')
 depends=('gtk3' 'libxtst' 'fontconfig')
 provides=('opentogether')
 conflicts=('opentogether')
-source=("opentogether-desktop-v${pkgver}-amd64.deb::https://github.com/RealTannerVoltage/OpenTogether/releases/download/desktop-v${pkgver}/opentogether-desktop-v${pkgver}-amd64.deb"
+source=("opentogether-desktop-v${pkgver}-amd64.deb::https://github.com/RealTannerVoltage/OpenTogether/releases/download/desktop-v${pkgver}/OpenTogether-desktop-v${pkgver}-amd64.deb"
         "opentogether-icon.png::https://github.com/RealTannerVoltage/OpenTogether/raw/desktop-v${pkgver}/assets/icon.png")
 sha256sums=('SKIP'
             'SKIP')

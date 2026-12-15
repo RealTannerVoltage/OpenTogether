@@ -8,15 +8,15 @@ corresponding AUR git repository (`ssh://aur@aur.archlinux.org/<pkgname>.git`).
   `desktop-v<pkgver>` source tag using the Gradle wrapper. Requires
   `jdk17-openjdk` at build time; the resulting package bundles its own
   jlink runtime.
-- `opentogether-bin/` — installs the `opentogether-desktop-v<pkgver>-amd64.deb`
+- `opentogether-bin/` — installs the `OpenTogether-desktop-v<pkgver>-amd64.deb`
   asset from the `desktop-v<pkgver>` GitHub release, plus a launcher,
   .desktop entry, and icon (none of which the deb ships).
 
 ## Release flow
 
-Release assets wear the tag on their sleeve: `opentogether-<tag>.apk`,
-`opentogether-<tag>-amd64.msi`/`.exe` for Windows, and
-`opentogether-<tag>-amd64-linux.<ext>` for everything else (`.deb`,
+Release assets wear the tag on their sleeve: `OpenTogether-<tag>.apk`,
+`OpenTogether-<tag>-amd64.msi`/`.exe` for Windows, and
+`OpenTogether-<tag>-amd64-linux.<ext>` for everything else (`.deb`,
 `.rpm`, `.pkg.tar.zst`, `.AppImage`, `.tar.gz`). The daily build workflow
 publishes dev releases tagged `dev-<shortsha>`. Uploading to an existing
 release is idempotent (`--clobber`), so re-runs replace the assets. When

@@ -252,8 +252,8 @@ jobs:
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
           title="$RELEASE_TITLE"
-          # artifacts wear the tag on their sleeve: opentogether-<tag>.apk
-          staged="$RUNNER_TEMP/opentogether-${TAG_NAME}.apk"
+          # artifacts wear the tag on their sleeve: OpenTogether-<tag>.apk
+          staged="$RUNNER_TEMP/OpenTogether-${TAG_NAME}.apk"
           cp "$apk" "$staged"
           # the notes job already read the history for us; fall back to a stub
           # if it somehow came up empty
@@ -333,7 +333,7 @@ jobs:
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
           # artifacts wear the tag on their sleeve:
-          #   opentogether-<tag>-amd64-linux.tar.gz, opentogether-<tag>-amd64.msi, ...
+          #   OpenTogether-<tag>-amd64-linux.tar.gz, OpenTogether-<tag>-amd64.msi, ...
           # windows artifacts know what OS they're for, everything else
           # gets the -linux suffix spelled out
           staging="$RUNNER_TEMP/artifacts"
@@ -346,8 +346,8 @@ jobs:
               *)             ext="${base##*.}" ;;
             esac
             case "$ext" in
-              msi|exe) name="opentogether-${TAG_NAME}-amd64.$ext" ;;
-              *)       name="opentogether-${TAG_NAME}-amd64-linux.$ext" ;;
+              msi|exe) name="OpenTogether-${TAG_NAME}-amd64.$ext" ;;
+              *)       name="OpenTogether-${TAG_NAME}-amd64-linux.$ext" ;;
             esac
             cp "$f" "$staging/$name"
           done
