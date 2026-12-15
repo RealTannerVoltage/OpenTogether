@@ -132,7 +132,7 @@ jobs:
             # build would use
             build_code=$((current_code / 10 * 10 + 10))
           fi
-          # only sed the workspace, tags are carved in stone so no committing
+          # sed the workspace here; the tag move step commits it onto the tag
           sed -i "s/^androidVersionCode=.*/androidVersionCode=$build_code/" gradle.properties
           echo "version_code=$build_code" >> "$GITHUB_OUTPUT"
           # the tag name doubles as the version name for both modes
@@ -151,6 +151,29 @@ jobs:
 
       - name: Refresh the builtin credits for this build
         run: ./gradlew :shared:updateBuiltinCredits
+
+      - name: Move the tag onto the commit this run builds
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # the tag used to be carved in stone while the build quietly sanded
+          # it down behind its back (version code bump, fresh credits). now
+          # the tag gets dragged onto the commit this run actually builds, so
+          # checking out the tag later gives you the exact source of the
+          # artifacts. the push rides on GITHUB_TOKEN, which starts no
+          # workflows, so the moved tag doesn't rebuild itself in a loop.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties shared/src/jvmCommon/kotlin/io/github/realtannervoltage/shared/ui/BuiltinCredits.kt
+          if git diff --cached --quiet; then
+            echo "nothing changed, the tag stays where it is"
+            exit 0
+          fi
+          git commit -m "ci: tag build for $TAG: refresh credits, bump version code [skip ci]"
+          git tag -f "$TAG" HEAD
+          git push -f origin "refs/tags/$TAG"
 
       - name: Build Android app
         env:

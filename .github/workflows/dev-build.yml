@@ -160,6 +160,10 @@ jobs:
           # keyed off the commit that triggered the run so the version name
           # matches the release tag, not the bump commit on top of it
           echo "version_name=dev-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          # the bump commit is what actually gets built, GITHUB_SHA is one
+          # behind it. remember the real one so the release tag can sit on
+          # the source the APK came from
+          echo "built_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
         env:
@@ -198,6 +202,7 @@ jobs:
       - name: Upload Android APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILT_SHA: ${{ steps.version.outputs.built_sha }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
@@ -205,7 +210,7 @@ jobs:
           if [[ "$BRANCH" != "master" ]]; then
             title="Dev build (branch: $BRANCH)"
           fi
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+          gh release create "$RELEASE_TAG" --target "$BUILT_SHA" --prerelease \
             --title "$title" \
             --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
           # the release already exists on most runs; keep its title and
@@ -213,12 +218,18 @@ jobs:
           gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
-              exit 0
+              break
             fi
             # another job may be mid-creation of the same release; give it a beat
             sleep 5
           done
           gh release upload "$RELEASE_TAG" "$apk" --clobber
+          # if the desktop job won the race it created the tag one commit
+          # behind (pre-bump). drag it onto the commit the APK came from.
+          # GITHUB_TOKEN pushes start no workflows, so nobody rebuilds over
+          # a tag move
+          git tag -f "$RELEASE_TAG" "$BUILT_SHA"
+          git push -f origin "refs/tags/$RELEASE_TAG"
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
