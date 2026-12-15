@@ -75,14 +75,27 @@ private val AppShapes = Shapes(
 )
 
 /**
- * One theme for both apps: a grassy green palette, light or dark straight
- * from the system. Lives in shared so neither app carries its own.
+ * One theme for both apps: light or dark straight from the system, and on
+ * Android 12+ Material You wallpaper colors call the shots. When there is
+ * no dynamic palette (desktop, older Android) the grassy green fallback
+ * below gets its turn. Lives in shared so neither app carries its own.
  */
 @Composable
 fun OpenTogetherTheme(content: @Composable () -> Unit) {
+    val darkTheme = isSystemInDarkTheme()
+    val colorScheme = dynamicColorScheme(darkTheme)
+        ?: if (darkTheme) DarkColors else LightColors
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = colorScheme,
         shapes = AppShapes,
         content = content,
     )
 }
+
+/**
+ * The platform's dynamic palette, or null when the platform has none.
+ * The Android actual reads Material You from API 31 up; the desktop
+ * actual shrugs and lets the static colors through.
+ */
+@Composable
+internal expect fun dynamicColorScheme(darkTheme: Boolean): ColorScheme?

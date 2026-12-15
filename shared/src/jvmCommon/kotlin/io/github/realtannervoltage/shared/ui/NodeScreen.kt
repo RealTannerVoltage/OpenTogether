@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,8 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +54,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +80,8 @@ private val gameModes = listOf("Survival", "Creative", "Adventure")
 private val twoColumnBreakpoint = 840.dp
 
 private val maxContentWidth = 1100.dp
+
+private enum class NodeTab { Home, About }
 
 /**
  * The one screen both apps show: node status, sign-in code, settings, and
@@ -97,7 +108,7 @@ fun NodeScreen(
     var maxPlayers by remember { mutableStateOf(saved.maxPlayers.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showLog by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(NodeTab.Home) }
 
     val status by NodeEngine.status.collectAsState()
     val deviceCode by NodeEngine.deviceCode.collectAsState()
@@ -255,16 +266,27 @@ fun NodeScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(if (showAbout) "About" else "OpenTogether") },
-                actions = {
-                    TextButton(onClick = { showAbout = !showAbout }) {
-                        Text(if (showAbout) "Back" else "About")
-                    }
-                },
+                title = { Text(if (tab == NodeTab.About) "About" else "OpenTogether") },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == NodeTab.Home,
+                    onClick = { tab = NodeTab.Home },
+                    icon = { HomeGlyph() },
+                    label = { Text("Home") },
+                )
+                NavigationBarItem(
+                    selected = tab == NodeTab.About,
+                    onClick = { tab = NodeTab.About },
+                    icon = { InfoGlyph() },
+                    label = { Text("About") },
+                )
+            }
         },
     ) { padding ->
         BoxWithConstraints(
@@ -272,7 +294,7 @@ fun NodeScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (showAbout) {
+            if (tab == NodeTab.About) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -344,6 +366,57 @@ private fun SectionLabel(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp),
     )
+}
+
+/**
+ * The bottom nav icons, hand-drawn on a canvas so neither app has to drag
+ * in an icon library for two glyphs. Tint follows LocalContentColor, which
+ * NavigationBarItem sets for both the selected and sleeping states.
+ */
+@Composable
+private fun HomeGlyph() {
+    val tint = LocalContentColor.current
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val roof = Path().apply {
+            moveTo(w * 0.5f, w * 0.12f)
+            lineTo(w * 0.9f, w * 0.44f)
+            lineTo(w * 0.78f, w * 0.44f)
+            lineTo(w * 0.5f, w * 0.23f)
+            lineTo(w * 0.22f, w * 0.44f)
+            lineTo(w * 0.1f, w * 0.44f)
+            close()
+        }
+        drawPath(roof, tint)
+        val body = Path().apply {
+            moveTo(w * 0.18f, w * 0.5f)
+            lineTo(w * 0.18f, w * 0.86f)
+            lineTo(w * 0.42f, w * 0.86f)
+            lineTo(w * 0.42f, w * 0.64f)
+            lineTo(w * 0.58f, w * 0.64f)
+            lineTo(w * 0.58f, w * 0.86f)
+            lineTo(w * 0.82f, w * 0.86f)
+            lineTo(w * 0.82f, w * 0.5f)
+            close()
+        }
+        drawPath(body, tint)
+    }
+}
+
+@Composable
+private fun InfoGlyph() {
+    val tint = LocalContentColor.current
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        drawCircle(tint, radius = w * 0.42f, style = Stroke(width = w / 12f))
+        drawCircle(tint, radius = w / 13f, center = Offset(w * 0.5f, w * 0.32f))
+        drawRoundRect(
+            tint,
+            topLeft = Offset(w * 0.44f, w * 0.45f),
+            size = Size(w * 0.12f, w * 0.32f),
+            cornerRadius = CornerRadius(w * 0.06f),
+        )
+    }
 }
 
 /**
