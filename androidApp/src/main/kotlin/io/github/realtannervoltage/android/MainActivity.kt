@@ -9,7 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import io.github.realtannervoltage.android.node.BroadcastNodeService
 import io.github.realtannervoltage.android.node.NodeLogger
 import io.github.realtannervoltage.shared.node.NodeEngine
-import io.github.realtannervoltage.shared.node.NodeScreen
+import io.github.realtannervoltage.shared.ui.NodeScreen
+import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
 import java.io.File
 
 class MainActivity : ComponentActivity() {
