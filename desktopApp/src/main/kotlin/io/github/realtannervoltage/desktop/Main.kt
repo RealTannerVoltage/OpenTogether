@@ -52,12 +52,14 @@ import io.github.realtannervoltage.shared.ui.NodeScreen
 import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
 import java.awt.Cursor
 import java.awt.Frame
+import java.awt.MouseInfo
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Window
+import java.awt.event.MouseEvent
+import java.awt.event.MouseMotionAdapter
 import java.io.File
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 // the strip we draw instead of whatever windows or the wm came up with
 private val ChromeHeight = 44.dp
@@ -71,44 +73,35 @@ private val MinWindowSize = DpSize(420.dp, 320.dp)
 private val CloseRed = Color(0xFFE81123)
 
 /**
- * The drag brain shared by the chrome bar and the in-app top bar. On drag
- * start it asks the window manager to move the window the native EWMH way,
- * then keeps dragging manually with setLocation until the WM actually takes
- * over. Fluxbox ignores the EWMH request while our pointer grab is active,
- * so trusting the "sent" answer kills the drag; watching whether the window
- * moves on its own is the only honest signal.
+ * The drag brain shared by the chrome bar and the in-app top bar. Compose's
+ * pointer coordinates are window-local, and they start lying the moment the
+ * window teleports out from under the pointer, so the actual moving is done
+ * by an awt listener in absolute screen coordinates, the same trick every
+ * java title bar has used since forever.
  */
 private fun Modifier.titleBarGestures(window: Window, onDoubleClick: () -> Unit): Modifier =
     pointerInput(Unit) {
-        var origin: Point? = null
-        var lastSet: Point? = null
-        var wmTookOver = false
+        var dragger: MouseMotionAdapter? = null
+        fun stopDragging() {
+            dragger?.let { window.removeMouseMotionListener(it) }
+            dragger = null
+        }
         detectDragGestures(
             onDragStart = {
-                origin = window.location
-                lastSet = null
-                wmTookOver = false
-                X11WindowMove.requestMove(window)
-            },
-            onDrag = { change, amount ->
-                change.consume()
-                val start = origin ?: return@detectDragGestures
-                if (wmTookOver) return@detectDragGestures
-                // the window moved without us setting it, so the wm grabbed
-                // the drag and our coordinates are fiction from here on
-                if (lastSet != null && window.location != lastSet) {
-                    wmTookOver = true
-                    return@detectDragGestures
+                val pointer = MouseInfo.getPointerInfo()?.location
+                    ?: return@detectDragGestures
+                val offset = Point(pointer.x - window.x, pointer.y - window.y)
+                val listener = object : MouseMotionAdapter() {
+                    override fun mouseDragged(e: MouseEvent) {
+                        window.setLocation(e.xOnScreen - offset.x, e.yOnScreen - offset.y)
+                    }
                 }
-                val next = Point(
-                    (start.x + amount.x).roundToInt(),
-                    (start.y + amount.y).roundToInt(),
-                )
-                window.setLocation(next)
-                lastSet = next
+                dragger = listener
+                window.addMouseMotionListener(listener)
             },
-            onDragEnd = { wmTookOver = false },
-            onDragCancel = { wmTookOver = false },
+            onDrag = { change, _ -> change.consume() },
+            onDragEnd = { stopDragging() },
+            onDragCancel = { stopDragging() },
         )
     }
         .pointerInput(Unit) {
