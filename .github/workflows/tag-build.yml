@@ -1,13 +1,16 @@
 name: Tag build
 
-# tags live here, branches live in dev-build.yml. the very first thing this
-# does is check whether the tag starts with dev-: if it does, the whole run
-# switches to prerelease mode, anything else is a proper stable.
+# this is the production line. you make the tag, this builds it:
+#   git tag v1.0.0 && git push origin v1.0.0
+# and a stable release named after the tag falls out the other end.
+# dev-<sha> tags are the dev chain's own droppings, so tags-ignore keeps
+# them from waking this workflow up. the bot's GITHUB_TOKEN pushes never
+# start workflows anyway, but belts and suspenders live in the same pants.
 
 on:
   push:
-    tags:
-      - "**"
+    tags-ignore:
+      - "dev-*"
 
 permissions:
   contents: write
@@ -17,12 +20,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mode:
-    name: Dev tag or stable tag?
+  notes:
+    name: Write the release notes
     runs-on: ubuntu-latest
     outputs:
-      is_stable: ${{ steps.switch.outputs.is_stable }}
-      stable_notes: ${{ steps.notes.outputs.notes }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Check out the tag
         uses: actions/checkout@v4
@@ -30,26 +32,14 @@ jobs:
           ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - name: A dev-* tag switches to prerelease mode
-        id: switch
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REF_NAME" == dev-* ]]; then
-            echo "is_stable=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_stable=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Write the stable release notes
         id: notes
-        if: steps.switch.outputs.is_stable == 'true'
         shell: bash
         env:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # the previous stable tag is any tag that isn't dev-*, minus this one
+          # the previous stable tag is any tag that isn't a dev-* dropping
           prev=$(git tag --list --sort=-creatordate | grep -v '^dev-' | grep -vxF "$TAG" | head -n1 || true)
           if [[ -n "$prev" ]]; then
             body=$(git log --format='- %s' "$prev..$TAG")
@@ -69,7 +59,7 @@ jobs:
 
   headless-test:
     name: Headless test (DonutSMP)
-    needs: mode
+    needs: notes
     runs-on: ubuntu-latest
     steps:
       - name: Check out the tag
@@ -93,11 +83,10 @@ jobs:
 
   android:
     name: Android
-    needs: mode
+    needs: notes
     runs-on: ubuntu-latest
     env:
       TAG_NAME: ${{ github.ref_name }}
-      IS_STABLE: ${{ needs.mode.outputs.is_stable }}
     steps:
       - name: Check out the tag
         uses: actions/checkout@v4
@@ -123,19 +112,13 @@ jobs:
             echo "androidVersionCode must be a positive integer" >&2
             exit 1
           fi
-          if [[ "$IS_STABLE" == "true" ]]; then
-            # stable version codes end in 1, sitting one above the dev codes of
-            # the same era (dev ends in 0)
-            build_code=$((current_code / 10 * 10 + 1))
-          else
-            # a dev-* tag gets a beta code ending in 0, same flavor a branch
-            # build would use
-            build_code=$((current_code / 10 * 10 + 10))
-          fi
+          # stable version codes end in 1, sitting one above the dev codes of
+          # the same era (dev ends in 0)
+          build_code=$((current_code / 10 * 10 + 1))
           # sed the workspace here; the tag move step commits it onto the tag
           sed -i "s/^androidVersionCode=.*/androidVersionCode=$build_code/" gradle.properties
           echo "version_code=$build_code" >> "$GITHUB_OUTPUT"
-          # the tag name doubles as the version name for both modes
+          # the tag name you made doubles as the version name
           echo "version_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
@@ -186,30 +169,22 @@ jobs:
       - name: Upload Android APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_NOTES: ${{ needs.mode.outputs.stable_notes }}
+          STABLE_NOTES: ${{ needs.notes.outputs.notes }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          if [[ "$IS_STABLE" == "true" ]]; then
-            title="OpenTogether $TAG_NAME"
-            # the mode job already read the history for us; fall back to a stub
-            # if it somehow came up empty
-            if [[ -n "$STABLE_NOTES" ]]; then
-              notes="$STABLE_NOTES"
-            else
-              notes="Stable build of $TAG_NAME."
-            fi
-            gh release create "$TAG_NAME" --verify-tag \
-              --title "$title" \
-              --notes "$notes" 2>/dev/null || true
-            gh release edit "$TAG_NAME" --prerelease=false --title "$title" 2>/dev/null || true
+          title="OpenTogether $TAG_NAME"
+          # the notes job already read the history for us; fall back to a stub
+          # if it somehow came up empty
+          if [[ -n "$STABLE_NOTES" ]]; then
+            notes="$STABLE_NOTES"
           else
-            title="Dev build (tag: $TAG_NAME)"
-            gh release create "$TAG_NAME" --verify-tag --prerelease \
-              --title "$title" \
-              --notes "Tagged dev build of $TAG_NAME." 2>/dev/null || true
-            gh release edit "$TAG_NAME" --prerelease=true --title "$title" 2>/dev/null || true
+            notes="Stable build of $TAG_NAME."
           fi
+          gh release create "$TAG_NAME" --verify-tag \
+            --title "$title" \
+            --notes "$notes" 2>/dev/null || true
+          gh release edit "$TAG_NAME" --prerelease=false --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$TAG_NAME" "$apk" --clobber; then
               exit 0
@@ -221,11 +196,10 @@ jobs:
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
-    needs: mode
+    needs: notes
     runs-on: ${{ matrix.os }}
     env:
       TAG_NAME: ${{ github.ref_name }}
-      IS_STABLE: ${{ needs.mode.outputs.is_stable }}
     strategy:
       fail-fast: false
       matrix:
@@ -266,7 +240,7 @@ jobs:
       - name: Upload desktop builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_NOTES: ${{ needs.mode.outputs.stable_notes }}
+          STABLE_NOTES: ${{ needs.notes.outputs.notes }}
         shell: bash
         run: |
           set -euo pipefail
@@ -275,25 +249,17 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
-          if [[ "$IS_STABLE" == "true" ]]; then
-            title="OpenTogether $TAG_NAME"
-            # same notes the android job got from the mode job, no racing
-            if [[ -n "$STABLE_NOTES" ]]; then
-              notes="$STABLE_NOTES"
-            else
-              notes="Stable build of $TAG_NAME."
-            fi
-            gh release create "$TAG_NAME" --verify-tag \
-              --title "$title" \
-              --notes "$notes" 2>/dev/null || true
-            gh release edit "$TAG_NAME" --prerelease=false --title "$title" 2>/dev/null || true
+          title="OpenTogether $TAG_NAME"
+          # same notes the android job got from the notes job, no racing
+          if [[ -n "$STABLE_NOTES" ]]; then
+            notes="$STABLE_NOTES"
           else
-            title="Dev build (tag: $TAG_NAME)"
-            gh release create "$TAG_NAME" --verify-tag --prerelease \
-              --title "$title" \
-              --notes "Tagged dev build of $TAG_NAME." 2>/dev/null || true
-            gh release edit "$TAG_NAME" --prerelease=true --title "$title" 2>/dev/null || true
+            notes="Stable build of $TAG_NAME."
           fi
+          gh release create "$TAG_NAME" --verify-tag \
+            --title "$title" \
+            --notes "$notes" 2>/dev/null || true
+          gh release edit "$TAG_NAME" --prerelease=false --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$TAG_NAME" $files --clobber; then
               exit 0
