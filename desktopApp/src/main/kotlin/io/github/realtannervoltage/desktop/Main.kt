@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -41,7 +43,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
-import androidx.compose.ui.window.WindowDraggableArea
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
@@ -96,7 +97,7 @@ fun main() = application {
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        WindowChrome(state)
+                        WindowChrome(state, onClose = { NodeEngine.stop(); exitApplication() })
                         NodeScreen(
                             baseDir = baseDir,
                             startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
@@ -114,7 +115,7 @@ fun main() = application {
 }
 
 @Composable
-private fun WindowScope.WindowChrome(state: WindowState) {
+private fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -129,7 +130,7 @@ private fun WindowScope.WindowChrome(state: WindowState) {
                     .pointerInput(Unit) {
                         // double click on the bar does what every other title
                         // bar does, muscle memory is sacred
-                        detectTapGestures(onDoubleClick = { toggleMaximized(state) })
+                        detectTapGestures(onDoubleTap = { toggleMaximized(state) })
                     },
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -142,13 +143,15 @@ private fun WindowScope.WindowChrome(state: WindowState) {
             }
         }
         val neutralHover = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-        ChromeButton(onClick = { window.setState(Frame.ICONIFIED) }, hoverColor = neutralHover) {
+        // WindowScope.window is a plain java.awt.Window; the real object is a
+        // ComposeWindow, which is a JFrame, which knows how to iconify
+        ChromeButton(onClick = { (window as ComposeWindow).setState(Frame.ICONIFIED) }, hoverColor = neutralHover) {
             MinimizeGlyph()
         }
         ChromeButton(onClick = { toggleMaximized(state) }, hoverColor = neutralHover) {
             MaximizeGlyph(maximized = state.placement == WindowPlacement.Maximized)
         }
-        ChromeButton(onClick = { NodeEngine.stop(); exitApplication() }, hoverColor = CloseRed) {
+        ChromeButton(onClick = onClose, hoverColor = CloseRed) {
             CloseGlyph(hovered = it)
         }
     }
@@ -285,7 +288,7 @@ private fun WindowScope.WindowResizeGrips(state: WindowState) {
                             window.bounds = Rectangle(x.toInt(), y.toInt(), w.toInt(), h.toInt())
                             // keep the compose state in the loop or it will
                             // fight us on the next recomposition
-                            state.size = DpSize(w / density.density, h / density.density)
+                            with(density) { state.size = DpSize(w.toDp(), h.toDp()) }
                         },
                     )
                 },
