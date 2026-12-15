@@ -61,9 +61,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.node.NodeSettings
@@ -82,6 +90,16 @@ private val twoColumnBreakpoint = 840.dp
 private val maxContentWidth = 1100.dp
 
 private enum class NodeTab { Home, About }
+
+/**
+ * URLs that show up in log lines come from the engine, not the user, so
+ * they get turned into real links instead of decoration.
+ */
+private val urlRegex = Regex("https?://\\S+")
+
+/** The shortcut the Open in browser button uses, spaces be gone. */
+private fun microsoftLink(userCode: String): String =
+    "https://microsoft.com/link?code=" + userCode.replace(" ", "")
 
 /**
  * The one screen both apps show: node status, sign-in code, settings, and
@@ -447,6 +465,7 @@ private fun StatusDot(color: Color, pulse: Boolean) {
 
 @Composable
 private fun SignInCard(code: NodeEngine.DeviceCode) {
+    val uriHandler = LocalUriHandler.current
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -454,7 +473,7 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
         ) {
             Text("Microsoft sign-in", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Open this URL in a browser (any device works) and enter the code before it expires:",
+                "Open this URL in a browser (any device works) or tap it, and enter the code before it expires:",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -472,7 +491,9 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        code.verificationUri,
+                        buildAnnotatedString {
+                            withLink(urlLink(code.verificationUri)) { append(code.verificationUri) }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -483,8 +504,45 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
                     )
                 }
             }
+            Button(
+                onClick = { uriHandler.openUri(microsoftLink(code.userCode)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Open in browser")
+            }
         }
     }
+}
+
+/**
+ * A tappable URL styled like one. Clicks land in the browser through the
+ * default link handler, no per-platform wiring required.
+ */
+@Composable
+private fun urlLink(url: String): LinkAnnotation.Url = LinkAnnotation.Url(
+    url,
+    TextLinkStyles(
+        SpanStyle(
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline,
+        ),
+    ),
+)
+
+/**
+ * Turns every engine-provided URL in a log line into a real link. User
+ * typed stuff never flows through here, so nothing gets linkified by
+ * accident.
+ */
+@Composable
+private fun logLineWithLinks(line: String): AnnotatedString = buildAnnotatedString {
+    var consumed = 0
+    for (match in urlRegex.findAll(line)) {
+        append(line.substring(consumed, match.range.first))
+        withLink(urlLink(match.value)) { append(match.value) }
+        consumed = match.range.last + 1
+    }
+    if (consumed < line.length) append(line.substring(consumed))
 }
 
 @Composable
@@ -503,7 +561,7 @@ private fun LogCard(log: List<String>) {
         ) {
             log.takeLast(40).forEach { line ->
                 Text(
-                    line,
+                    logLineWithLinks(line),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                 )
