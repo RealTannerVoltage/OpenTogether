@@ -1,14 +1,10 @@
 package io.github.realtannervoltage.desktop
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import io.github.realtannervoltage.shared.node.NodeEngine
-import io.github.realtannervoltage.shared.node.NodeScreen
+import io.github.realtannervoltage.shared.ui.NodeScreen
+import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
 import java.io.File
 
 fun main() = application {
@@ -22,7 +18,7 @@ fun main() = application {
         },
         title = "OpenTogether",
     ) {
-        DesktopTheme {
+        OpenTogetherTheme {
             NodeScreen(
                 baseDir = baseDir,
                 startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
@@ -46,12 +42,4 @@ private fun desktopBaseDir(): File {
     } else {
         File(System.getProperty("user.home"), ".config/opentogether")
     }
-}
-
-@Composable
-private fun DesktopTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
-        content = content,
-    )
 }
