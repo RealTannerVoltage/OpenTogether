@@ -3,8 +3,10 @@ name: Tag build
 # this is the production line. you make the tag, this builds it:
 #   git tag -a v1.0.0 -m "the one where it finally works" v1.0.0
 #   git push origin v1.0.0
-# and a stable release falls out the other end, titled after the tag's
-# description if you annotated it, or the plain tag name if you didn't.
+# and a stable release falls out the other end, titled after the tag
+# itself: v1.2.0-rc1 reads "v1.2.0 Release Candidate 1". prerelease
+# suffixes (rc/beta/alpha/preview/snapshot + number) get spelled out and
+# leftover dashes become spaces.
 # once the build commits its version bump and fresh credits onto the tag,
 # master gets dragged up to the tag too, so it never misses the bump.
 #
@@ -91,15 +93,18 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # annotated tags carry a message, lightweight ones don't. the
-          # message doubles as the release title, the tag name is the
-          # understudy
-          msg=$(git tag -l "$TAG" --format='%(contents:subject)')
-          if [[ -n "$msg" ]]; then
-            echo "title=$msg" >> "$GITHUB_OUTPUT"
-          else
-            echo "title=$TAG" >> "$GITHUB_OUTPUT"
-          fi
+          # the tag IS the title, no annotation needed. prerelease
+          # suffixes get spoken like a human and dashes become spaces,
+          # so v1.2.0-rc1-fix2 reads "v1.2.0 Release Candidate 1 fix2"
+          # instead of looking like a command line flag
+          title=$(printf '%s' "$TAG" | sed -E \
+            -e 's/-?rc([0-9]+)/ Release Candidate \1/Ig' \
+            -e 's/-?beta([0-9]+)/ Beta \1/Ig' \
+            -e 's/-?alpha([0-9]+)/ Alpha \1/Ig' \
+            -e 's/-?preview([0-9]+)/ Preview \1/Ig' \
+            -e 's/-?snapshot([0-9]+)/ Snapshot \1/Ig' \
+            -e 's/-/ /g')
+          echo "title=$title" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android

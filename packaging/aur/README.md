@@ -12,6 +12,23 @@ corresponding AUR git repository (`ssh://aur@aur.archlinux.org/<pkgname>.git`).
   asset from the `desktop-v<pkgver>` GitHub release, plus a launcher,
   .desktop entry, and icon (none of which the deb ships).
 
+## Installing
+
+With an AUR helper (paru, yay, whatever you got):
+
+```sh
+# prebuilt: downloads the release deb, installs it, adds launcher and icon
+paru -S opentogether-bin
+
+# from source: compiles the desktop-v<pkgver> tag with the gradle wrapper
+# (needs jdk17-openjdk, everything else gets bundled)
+paru -S opentogether
+```
+
+Without a helper, the old-fashioned way: grab the PKGBUILD directory's
+contents, run `makepkg -si` inside it. `opentogether` conflicts with
+`opentogether-bin`, so pick one.
+
 ## Release flow
 
 Release assets wear the tag on their sleeve: `OpenTogether-<tag>.apk`,
