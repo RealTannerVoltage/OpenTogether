@@ -9,7 +9,7 @@ license=('MIT')
 depends=('gtk3' 'libxtst' 'fontconfig')
 provides=('opentogether')
 conflicts=('opentogether')
-source=("opentogether_${pkgver}_amd64.deb::https://github.com/RealTannerVoltage/OpenTogether/releases/download/desktop-v${pkgver}/opentogether_${pkgver}_amd64.deb"
+source=("opentogether-desktop-v${pkgver}-amd64.deb::https://github.com/RealTannerVoltage/OpenTogether/releases/download/desktop-v${pkgver}/opentogether-desktop-v${pkgver}-amd64.deb"
         "opentogether-icon.png::https://github.com/RealTannerVoltage/OpenTogether/raw/desktop-v${pkgver}/assets/icon.png")
 sha256sums=('SKIP'
             'SKIP')
@@ -17,7 +17,7 @@ sha256sums=('SKIP'
 # The release ships a jpackage .deb whose data archive installs the
 # (runtime-bundled) application to /opt/opentogether.
 package() {
-  bsdtar -x -f "$srcdir/opentogether_${pkgver}_amd64.deb" -C "$srcdir" data.tar.*
+  bsdtar -x -f "$srcdir/opentogether-desktop-v${pkgver}-amd64.deb" -C "$srcdir" data.tar.*
   bsdtar -x -f "$srcdir"/data.tar.* -C "$pkgdir"
 
   # The deb has no menu entry or launcher; provide them.

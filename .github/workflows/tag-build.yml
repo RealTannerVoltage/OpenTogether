@@ -252,6 +252,9 @@ jobs:
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
           title="$RELEASE_TITLE"
+          # artifacts wear the tag on their sleeve: opentogether-<tag>.apk
+          staged="$RUNNER_TEMP/opentogether-${TAG_NAME}.apk"
+          cp "$apk" "$staged"
           # the notes job already read the history for us; fall back to a stub
           # if it somehow came up empty
           if [[ -n "$STABLE_NOTES" ]]; then
@@ -264,13 +267,13 @@ jobs:
             --notes "$notes" 2>/dev/null || true
           gh release edit "$TAG_NAME" --prerelease=false --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
-            if gh release upload "$TAG_NAME" "$apk" --clobber; then
+            if gh release upload "$TAG_NAME" "$staged" --clobber; then
               exit 0
             fi
             # another job may be mid-creation of the same release; give it a beat
             sleep 5
           done
-          gh release upload "$TAG_NAME" "$apk" --clobber
+          gh release upload "$TAG_NAME" "$staged" --clobber
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
@@ -329,6 +332,26 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
+          # artifacts wear the tag on their sleeve:
+          #   opentogether-<tag>-amd64-linux.tar.gz, opentogether-<tag>-amd64.msi, ...
+          # windows artifacts know what OS they're for, everything else
+          # gets the -linux suffix spelled out
+          staging="$RUNNER_TEMP/artifacts"
+          mkdir -p "$staging"
+          for f in $files; do
+            base=$(basename "$f")
+            case "$base" in
+              *.pkg.tar.zst) ext="pkg.tar.zst" ;;
+              *.tar.gz)      ext="tar.gz" ;;
+              *)             ext="${base##*.}" ;;
+            esac
+            case "$ext" in
+              msi|exe) name="opentogether-${TAG_NAME}-amd64.$ext" ;;
+              *)       name="opentogether-${TAG_NAME}-amd64-linux.$ext" ;;
+            esac
+            cp "$f" "$staging/$name"
+          done
+          files=$(find "$staging" -type f)
           title="$RELEASE_TITLE"
           # same notes the android job got from the notes job, no racing
           if [[ -n "$STABLE_NOTES" ]]; then

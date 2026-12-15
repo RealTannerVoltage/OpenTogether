@@ -199,6 +199,9 @@ jobs:
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
           title="Dev Build ${GITHUB_SHA:0:7}"
+          # artifacts wear the tag on their sleeve: opentogether-<tag>.apk
+          staged="$RUNNER_TEMP/opentogether-${RELEASE_TAG}.apk"
+          cp "$apk" "$staged"
           gh release create "$RELEASE_TAG" --target "$BUILT_SHA" --prerelease \
             --title "$title" \
             --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
@@ -206,13 +209,13 @@ jobs:
           # prerelease status in line with the branch anyway
           gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
-            if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
+            if gh release upload "$RELEASE_TAG" "$staged" --clobber; then
               break
             fi
             # another job may be mid-creation of the same release; give it a beat
             sleep 5
           done
-          gh release upload "$RELEASE_TAG" "$apk" --clobber
+          gh release upload "$RELEASE_TAG" "$staged" --clobber
           # if the desktop job won the race it created the tag one commit
           # behind (pre-bump). drag it onto the commit the APK came from.
           # GITHUB_TOKEN pushes start no workflows, so nobody rebuilds over
@@ -283,6 +286,26 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
+          # artifacts wear the tag on their sleeve:
+          #   opentogether-<tag>-amd64-linux.tar.gz, opentogether-<tag>-amd64.msi, ...
+          # windows artifacts know what OS they're for, everything else
+          # gets the -linux suffix spelled out
+          staging="$RUNNER_TEMP/artifacts"
+          mkdir -p "$staging"
+          for f in $files; do
+            base=$(basename "$f")
+            case "$base" in
+              *.pkg.tar.zst) ext="pkg.tar.zst" ;;
+              *.tar.gz)      ext="tar.gz" ;;
+              *)             ext="${base##*.}" ;;
+            esac
+            case "$ext" in
+              msi|exe) name="opentogether-${RELEASE_TAG}-amd64.$ext" ;;
+              *)       name="opentogether-${RELEASE_TAG}-amd64-linux.$ext" ;;
+            esac
+            cp "$f" "$staging/$name"
+          done
+          files=$(find "$staging" -type f)
           title="Dev Build ${GITHUB_SHA:0:7}"
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
             --title "$title" \
