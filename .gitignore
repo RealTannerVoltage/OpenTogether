@@ -24,3 +24,6 @@ opentogether-data/
 .idea/
 .DS_Store
 *.iml
+
+# Class files
+*.class
