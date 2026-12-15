@@ -87,6 +87,11 @@ public class RtaWebsocketClient extends WebSocketClient {
 
                     // Let xbox know we want friend updates
                     send("[1,2,\"https://social.xboxlive.com/users/xuid(" + this.xuid + ")/friends\"]");
+                } else if (!connectionIdFuture.isDone() && ((Double) parts[1]).intValue() == 1 && ((Double) parts[2]).intValue() != 0) {
+                    // OpenTable modification: a rejected session-directory
+                    // subscribe would otherwise sit there until the timeout.
+                    // Fail now so the retry loop can get on with it.
+                    connectionIdFuture.completeExceptionally(new Exception("RTA Websocket [" + connectionId + "] session subscribe failed: " + message));
                 }
                 break;
             case Unsubscribe:
@@ -125,12 +130,19 @@ public class RtaWebsocketClient extends WebSocketClient {
      */
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        // OpenTable modification: "disconnected" alone gives a bug report
+        // nothing to chew on, so the close code and reason ride along, and
+        // losing the socket before the connectionId is worth a warn, not
+        // a debug line nobody will ever see.
+        String reasonString = reason == null ? "" : reason;
         if (!connectionIdFuture.isDone()) {
-            connectionIdFuture.completeExceptionally(new Exception("RTA Websocket [" + connectionId + "] disconnected before connectionId was received"));
+            String detail = "RTA Websocket [" + connectionId + "] disconnected before connectionId was received (code " + code + (reasonString.isEmpty() ? "" : ": " + reasonString) + ")";
+            connectionIdFuture.completeExceptionally(new Exception(detail));
+            logger.warn(detail);
         }
 
-        String reasonString = reason.isEmpty() && code == 1000 ? "Normal close" : reason;
-        logger.debug("RTA Websocket [" + connectionId + "] disconnected: " + reasonString + " (" + code + ")");
+        String reasonDisplay = reasonString.isEmpty() && code == 1000 ? "Normal close" : reasonString;
+        logger.debug("RTA Websocket [" + connectionId + "] disconnected: " + reasonDisplay + " (" + code + ")");
     }
 
     /**

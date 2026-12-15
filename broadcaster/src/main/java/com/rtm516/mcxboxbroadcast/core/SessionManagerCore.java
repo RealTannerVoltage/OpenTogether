@@ -225,17 +225,39 @@ public abstract class SessionManagerCore {
             // Update the current session XUID
             this.sessionInfo.setXuid(getXuid());
 
-            // Create the RTA websocket connection
-            setupRtaWebsocket();
+            // OpenTable modification: the RTA endpoint sometimes drops the
+            // socket before the connectionId arrives, especially right after
+            // sign-in. One unlucky disconnect shouldn't kill the session, so
+            // take a few swings with a fresh socket (and token) each time.
+            SessionCreationException failure = null;
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                setupRtaWebsocket();
+                try {
+                    // Wait and get the connection ID from the websocket
+                    String connectionId = waitForConnectionId();
 
-            try {
-                // Wait and get the connection ID from the websocket
-                String connectionId = waitForConnectionId();
-
-                // Update the current session connection ID
-                this.sessionInfo.setConnectionId(connectionId);
-            } catch (InterruptedException | ExecutionException | TimeoutException e) {
-                throw new SessionCreationException("Unable to get connectionId for session: " + e.getMessage());
+                    // Update the current session connection ID
+                    this.sessionInfo.setConnectionId(connectionId);
+                    failure = null;
+                    break;
+                } catch (ExecutionException | TimeoutException e) {
+                    failure = new SessionCreationException("Unable to get connectionId for session: " + e.getMessage(), e);
+                    logger.warn("RTA websocket attempt " + attempt + " of 3 failed: " + e.getMessage());
+                    if (attempt < 3) {
+                        try {
+                            Thread.sleep(1000);
+                        } catch (InterruptedException wake) {
+                            Thread.currentThread().interrupt();
+                            throw new SessionCreationException("Interrupted while retrying the RTA websocket", wake);
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new SessionCreationException("Interrupted while waiting for the RTA connectionId", e);
+                }
+            }
+            if (failure != null) {
+                throw failure;
             }
 
             setupNetherNet();
