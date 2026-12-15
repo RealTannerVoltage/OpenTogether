@@ -16,6 +16,9 @@ dependencies {
     // currentOs pulls in the skiko native for whatever machine is building,
     // plain desktop-jvm does not.
     implementation(compose.desktop.currentOs)
+    // used to whisper _NET_WM_MOVERESIZE at the window manager so fluxbox
+    // stops pretending our title bar is decoration
+    implementation("net.java.dev.jna:jna-platform:5.15.0")
 }
 
 compose.desktop {

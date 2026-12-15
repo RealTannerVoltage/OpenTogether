@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropSquare
@@ -55,6 +54,7 @@ import java.awt.Cursor
 import java.awt.Frame
 import java.awt.Point
 import java.awt.Rectangle
+import java.awt.Window
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -69,6 +69,43 @@ private val GripSize = 5.dp
 private val CornerGripSize = 12.dp
 private val MinWindowSize = DpSize(420.dp, 320.dp)
 private val CloseRed = Color(0xFFE81123)
+
+/**
+ * The drag brain shared by the chrome bar and the in-app top bar. On drag
+ * start it asks the window manager to move the window the native EWMH way,
+ * which is what makes fluxbox and friends behave like real title bars. If
+ * the WM is not playing ball we fall back to teleporting the window with
+ * setLocation every move, which works fine everywhere else.
+ */
+private fun Modifier.titleBarGestures(window: Window, onDoubleClick: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        var origin: Point? = null
+        var wmIsMoving = false
+        detectDragGestures(
+            onDragStart = {
+                origin = window.location
+                wmIsMoving = X11WindowMove.requestMove(window)
+            },
+            onDrag = { change, amount ->
+                change.consume()
+                // the wm owns the pointer now, our coordinates are fiction
+                if (wmIsMoving) return@detectDragGestures
+                origin?.let {
+                    window.setLocation(
+                        (it.x + amount.x).roundToInt(),
+                        (it.y + amount.y).roundToInt(),
+                    )
+                }
+            },
+            onDragEnd = { wmIsMoving = false },
+            onDragCancel = { wmIsMoving = false },
+        )
+    }
+        .pointerInput(Unit) {
+            // double click on the bar does what every other title bar does,
+            // muscle memory is sacred
+            detectTapGestures(onDoubleTap = { onDoubleClick() })
+        }
 
 fun main() = application {
     val baseDir = desktopBaseDir()
@@ -93,27 +130,7 @@ fun main() = application {
     ) {
         // handed to NodeScreen so its app bar drags the window too; the
         // whole top of the window should feel like one big title bar
-        val topBarDrag = Modifier
-            .pointerInput(Unit) {
-                var origin: Point? = null
-                detectDragGestures(
-                    onDragStart = { origin = window.location },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        origin?.let {
-                            window.setLocation(
-                                (it.x + amount.x).roundToInt(),
-                                (it.y + amount.y).roundToInt(),
-                            )
-                        }
-                    },
-                )
-            }
-            .pointerInput(Unit) {
-                // double click on the app bar does what the real title bar
-                // does, muscle memory is sacred
-                detectTapGestures(onDoubleTap = { toggleMaximized(state) })
-            }
+        val topBarDrag = Modifier.titleBarGestures(window) { toggleMaximized(state) }
         OpenTogetherTheme {
             Box(Modifier.fillMaxSize()) {
                 // the clip is what makes the app itself curved; maximized
@@ -126,7 +143,7 @@ fun main() = application {
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        WindowChrome(state, onClose = { NodeEngine.stop(); exitApplication() })
+                        WindowChrome(state, dragModifier = topBarDrag, onClose = { NodeEngine.stop(); exitApplication() })
                         NodeScreen(
                             baseDir = baseDir,
                             startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
@@ -145,7 +162,7 @@ fun main() = application {
 }
 
 @Composable
-private fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
+private fun WindowScope.WindowChrome(state: WindowState, dragModifier: Modifier, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -153,24 +170,16 @@ private fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
             .background(MaterialTheme.colorScheme.surface),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WindowDraggableArea(modifier = Modifier.weight(1f).height(ChromeHeight)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        // double click on the bar does what every other title
-                        // bar does, muscle memory is sacred
-                        detectTapGestures(onDoubleTap = { toggleMaximized(state) })
-                    },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                androidx.compose.material3.Text(
-                    "OpenTogether",
-                    modifier = Modifier.padding(start = 14.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Box(
+            modifier = dragModifier.weight(1f).height(ChromeHeight),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            androidx.compose.material3.Text(
+                "OpenTogether",
+                modifier = Modifier.padding(start = 14.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         val neutralHover = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         // WindowScope.window is a plain java.awt.Window; the real object is a
