@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.node.NodeSettings
 import io.github.realtannervoltage.shared.node.loadNodeSettings
+import io.github.realtannervoltage.shared.node.microsoftDeviceSignInUrl
 import io.github.realtannervoltage.shared.node.saveNodeSettings
 import java.io.File
 
@@ -96,10 +97,6 @@ private enum class NodeTab { Home, About }
  * they get turned into real links instead of decoration.
  */
 private val urlRegex = Regex("https?://\\S+")
-
-/** The shortcut the Open in browser button uses, spaces be gone. */
-private fun microsoftLink(userCode: String): String =
-    "https://microsoft.com/link?code=" + userCode.replace(" ", "")
 
 /**
  * The one screen both apps show: node status, sign-in code, settings, and
@@ -505,7 +502,7 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
                 }
             }
             Button(
-                onClick = { uriHandler.openUri(microsoftLink(code.userCode)) },
+                onClick = { uriHandler.openUri(microsoftDeviceSignInUrl(code.userCode)) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Open in browser")

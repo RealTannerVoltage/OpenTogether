@@ -160,7 +160,14 @@ public abstract class SessionManagerCore {
             return;
         }
 
-        logger.info("Successfully authenticated as " + getGamertag() + " (" + getXuid() + ") with " + socialSummary().targetFriendCount() + "/" + Constants.MAX_FRIENDS + " friends");
+        // OpenTable modification: an account without an Xbox profile is legit,
+        // so don't assume the gamertag/XUID are there when bragging about it
+        if (getGamertag() != null && getXuid() != null) {
+            logger.info("Successfully authenticated as " + getGamertag() + " (" + getXuid() + ") with " + socialSummary().targetFriendCount() + "/" + Constants.MAX_FRIENDS + " friends");
+        } else {
+            logger.info("Successfully authenticated with " + socialSummary().targetFriendCount() + "/" + Constants.MAX_FRIENDS + " friends, but the account has no Xbox profile (yet), so there is no gamertag or XUID");
+            logger.warn("Features that need an Xbox profile, like friend sync, will not work until the account has one");
+        }
 
         checkPrivacySettings();
 
@@ -474,8 +481,17 @@ public abstract class SessionManagerCore {
      * Update the presence of the current user on Xbox LIVE
      */
     protected void updatePresence() {
+        // OpenTable modification: presence needs an XUID, and an account
+        // without an Xbox profile doesn't have one. Skip instead of poking
+        // the API with the literal string "null".
+        String xuid = getXuid();
+        if (xuid == null) {
+            logger.debug("Skipping presence update: the account has no Xbox profile, so there is no XUID");
+            return;
+        }
+
         HttpRequest updatePresenceRequest = HttpRequest.newBuilder()
-            .uri(URI.create(String.format(Constants.USER_PRESENCE, getXuid())))
+            .uri(URI.create(String.format(Constants.USER_PRESENCE, xuid)))
             .header("Content-Type", "application/json")
             .header("Authorization", getTokenHeader())
             .header("x-xbl-contract-version", "3")
@@ -552,7 +568,10 @@ public abstract class SessionManagerCore {
 
             for (PrivacySettingsResponse.Setting setting : settings.settings()) {
                 if ("SharePresence".equals(setting.setting()) && "Blocked".equals(setting.value())) {
-                    logger.warn("The privacy setting 'Others can see if you're online' is set to 'Only Me' for " + getGamertag() + ", friends will not see the session in their friends list");
+                    // OpenTable modification: no Xbox profile means no gamertag,
+                    // and a warning should name the account it is about, not "null"
+                    String who = getGamertag() != null ? getGamertag() : "this account";
+                    logger.warn("The privacy setting 'Others can see if you're online' is set to 'Only Me' for " + who + ", friends will not see the session in their friends list");
                     logger.warn("Change it to 'Everyone' or 'Friends' at https://www.xbox.com/user/settings/privacy-and-safety");
                 }
             }

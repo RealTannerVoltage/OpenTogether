@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.net.InetSocketAddress
+import java.net.URLEncoder
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -307,3 +308,12 @@ class NodeNotificationManager : NotificationManager {
         NodeEngine.appendLog("$username ($xuid) has restrictions that prevent them from becoming friends with this account.")
     }
 }
+
+/**
+ * The Microsoft sign-in page with the device code prefilled. The parameter
+ * is otc, not code: code gets quietly ignored by the page. The code rides
+ * through URL encoding untouched, so what the sign-in card showed is what
+ * lands in the browser.
+ */
+fun microsoftDeviceSignInUrl(userCode: String): String =
+    "https://www.microsoft.com/link?otc=" + URLEncoder.encode(userCode, Charsets.UTF_8)
