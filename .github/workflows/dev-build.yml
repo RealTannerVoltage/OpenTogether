@@ -17,10 +17,10 @@ concurrency:
 jobs:
   headless-test:
     name: Headless test (DonutSMP)
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     steps:
       - name: Check out branch that triggered the run
-        uses: useblacksmith/checkout@v1
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
 
@@ -65,12 +65,12 @@ jobs:
 
   android:
     name: Android
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     env:
       BRANCH: ${{ github.ref_name }}
     steps:
       - name: Check out branch that triggered the run
-        uses: useblacksmith/checkout@v1
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -174,9 +174,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: blacksmith-4vcpu-ubuntu-2604
+          - os: ubuntu-latest
             os-name: linux
-          - os: blacksmith-4vcpu-windows-2025
+          - os: windows-latest
             os-name: windows
     steps:
       - name: Check out branch that triggered the run
