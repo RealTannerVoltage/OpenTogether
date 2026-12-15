@@ -27,3 +27,8 @@ opentogether-data/
 
 # Class files
 *.class
+# eclipse/jdt compiler output
+bin/
+
+# vscode droppings, .idea already gets the same treatment
+.vscode/
