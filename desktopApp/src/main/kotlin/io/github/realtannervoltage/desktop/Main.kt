@@ -73,32 +73,42 @@ private val CloseRed = Color(0xFFE81123)
 /**
  * The drag brain shared by the chrome bar and the in-app top bar. On drag
  * start it asks the window manager to move the window the native EWMH way,
- * which is what makes fluxbox and friends behave like real title bars. If
- * the WM is not playing ball we fall back to teleporting the window with
- * setLocation every move, which works fine everywhere else.
+ * then keeps dragging manually with setLocation until the WM actually takes
+ * over. Fluxbox ignores the EWMH request while our pointer grab is active,
+ * so trusting the "sent" answer kills the drag; watching whether the window
+ * moves on its own is the only honest signal.
  */
 private fun Modifier.titleBarGestures(window: Window, onDoubleClick: () -> Unit): Modifier =
     pointerInput(Unit) {
         var origin: Point? = null
-        var wmIsMoving = false
+        var lastSet: Point? = null
+        var wmTookOver = false
         detectDragGestures(
             onDragStart = {
                 origin = window.location
-                wmIsMoving = X11WindowMove.requestMove(window)
+                lastSet = null
+                wmTookOver = false
+                X11WindowMove.requestMove(window)
             },
             onDrag = { change, amount ->
                 change.consume()
-                // the wm owns the pointer now, our coordinates are fiction
-                if (wmIsMoving) return@detectDragGestures
-                origin?.let {
-                    window.setLocation(
-                        (it.x + amount.x).roundToInt(),
-                        (it.y + amount.y).roundToInt(),
-                    )
+                val start = origin ?: return@detectDragGestures
+                if (wmTookOver) return@detectDragGestures
+                // the window moved without us setting it, so the wm grabbed
+                // the drag and our coordinates are fiction from here on
+                if (lastSet != null && window.location != lastSet) {
+                    wmTookOver = true
+                    return@detectDragGestures
                 }
+                val next = Point(
+                    (start.x + amount.x).roundToInt(),
+                    (start.y + amount.y).roundToInt(),
+                )
+                window.setLocation(next)
+                lastSet = next
             },
-            onDragEnd = { wmIsMoving = false },
-            onDragCancel = { wmIsMoving = false },
+            onDragEnd = { wmTookOver = false },
+            onDragCancel = { wmTookOver = false },
         )
     }
         .pointerInput(Unit) {
