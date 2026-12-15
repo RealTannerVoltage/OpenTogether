@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
+      stable_notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Check out the ref that triggered the run
         uses: actions/checkout@v4
@@ -65,6 +66,32 @@ jobs:
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Write the stable release notes
+        id: notes
+        if: env.IS_STABLE == 'true'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # the previous stable tag is any tag that isn't dev-*, minus this one
+          prev=$(git tag --list --sort=-creatordate | grep -v '^dev-' | grep -vxF "$TAG" | head -n1 || true)
+          if [[ -n "$prev" ]]; then
+            body=$(git log --format='- %s' "$prev..$TAG")
+            footer="Full diff: $prev...$TAG"
+          else
+            body="- first stable build, everything before this was dev-* soup"
+            footer=""
+          fi
+          {
+            echo "notes<<STABLE_NOTES_EOF"
+            echo "$body"
+            if [[ -n "$footer" ]]; then echo "$footer"; fi
+            echo ""
+            echo "Signed with the same key as the dev builds, so it installs right over them."
+            echo "STABLE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
 
   headless-test:
     name: Headless test (DonutSMP)
@@ -214,12 +241,19 @@ jobs:
       - name: Upload Android APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          STABLE_NOTES: ${{ needs.gate.outputs.stable_notes }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
           if [[ "$IS_STABLE" == "true" ]]; then
             title="OpenTogether $RELEASE_TAG"
-            notes="Stable build of $RELEASE_TAG."
+            # the gate job already read the history for us; fall back to the
+            # old stub if it somehow came up empty
+            if [[ -n "$STABLE_NOTES" ]]; then
+              notes="$STABLE_NOTES"
+            else
+              notes="Stable build of $RELEASE_TAG."
+            fi
             # the tag already exists, don't ask gh to point it anywhere
             gh release create "$RELEASE_TAG" --verify-tag \
               --title "$title" \
@@ -306,6 +340,7 @@ jobs:
       - name: Upload desktop builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          STABLE_NOTES: ${{ needs.gate.outputs.stable_notes }}
         shell: bash
         run: |
           set -euo pipefail
@@ -316,7 +351,12 @@ jobs:
           fi
           if [[ "$IS_STABLE" == "true" ]]; then
             title="OpenTogether $RELEASE_TAG"
-            notes="Stable build of $RELEASE_TAG."
+            # same notes the android job got from the gate job, no racing
+            if [[ -n "$STABLE_NOTES" ]]; then
+              notes="$STABLE_NOTES"
+            else
+              notes="Stable build of $RELEASE_TAG."
+            fi
             gh release create "$RELEASE_TAG" --verify-tag \
               --title "$title" \
               --notes "$notes" 2>/dev/null || true
