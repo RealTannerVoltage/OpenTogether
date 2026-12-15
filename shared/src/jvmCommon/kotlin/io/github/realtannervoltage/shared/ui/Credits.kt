@@ -49,10 +49,17 @@ object Credits {
     private const val cacheTtlMillis = 24 * 60 * 60 * 1000L
 
     /** Shown when the network is down and the cache is empty. */
-    val defaults = listOf(
+    private val hardcodedDefaults = listOf(
         Credit("RealTannerVoltage", "https://github.com/RealTannerVoltage"),
         Credit("Mistral Vibe", "https://github.com/apps/mistral-vibe"),
     )
+
+    /**
+     * The built-in crew, generated at build time by the updateBuiltinCredits
+     * gradle task (see BuiltinCredits.kt). Empty only if that task somehow
+     * never ran, in which case the hardcoded two carry the flag.
+     */
+    val defaults: List<Credit> get() = builtinCredits.ifEmpty { hardcodedDefaults }
 
     private val json = Json { ignoreUnknownKeys = true }
 
