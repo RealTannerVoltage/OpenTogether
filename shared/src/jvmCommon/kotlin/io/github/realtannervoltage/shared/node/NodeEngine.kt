@@ -106,6 +106,11 @@ object NodeEngine {
             val configDir = File(baseDir, "broadcaster")
             if (!configDir.exists()) configDir.mkdirs()
 
+            // Swap the active account profile into the working cache before
+            // the auth layer reads it, or it will happily sign in as whoever
+            // was there last time.
+            Accounts.prepareForLaunch(baseDir)
+
             writeConfig(File(configDir, "config.yml"), settings)
 
             val config = ConfigLoader.loadConfig(File(configDir, "config.yml"), "Standalone")
@@ -123,6 +128,10 @@ object NodeEngine {
             val ip = settings.remoteAddress.trim().ifBlank { "127.0.0.1" }
             sessionInfo.setIp(ip)
             sessionInfo.setPort(settings.remotePort)
+            // Experiments-gated version lies. Blank/zero means the core's
+            // own codec decides, which is the right answer 99% of the time.
+            sessionInfo.setVersionOverride(settings.advertisedVersion.trim().ifBlank { null })
+            sessionInfo.setProtocolOverride(settings.advertisedProtocol)
 
             // LAN broadcast: answer discovery pings on the local network and
             // relay joins to the real server. Runs with or without a signed-in
@@ -156,6 +165,10 @@ object NodeEngine {
             }
 
             sessionManager = manager
+            // The device-code dance is done and the tokens are in the working
+            // cache, so park them into the active profile before anything
+            // else gets a chance to mangle them.
+            Accounts.saveSignedIn(baseDir)
             val gamertag = try {
                 manager.getGamertag()
             } catch (t: Throwable) {

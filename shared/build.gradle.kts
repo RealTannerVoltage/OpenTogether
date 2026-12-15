@@ -39,6 +39,9 @@ kotlin {
             api("org.jetbrains.compose.runtime:runtime:$composeVersion")
             api("org.jetbrains.compose.foundation:foundation:$composeVersion")
             api("org.jetbrains.compose.material3:material3:$material3Version")
+            // the whole icon shelf, because drawing glyphs on a canvas by
+            // hand was getting embarrassing
+            api(libs.material.icons.extended)
             api("org.jetbrains.compose.ui:ui:$composeVersion")
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.serialization.json)

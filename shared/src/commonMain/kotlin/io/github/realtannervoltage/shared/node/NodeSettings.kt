@@ -10,6 +10,19 @@ data class NodeSettings(
     val worldName: String = "Minecraft Server",
     val gameMode: String = "Survival",
     val maxPlayers: Int = 20,
+    /**
+     * What Minecraft version the session claims to be. Blank means the
+     * broadcaster core decides (which is almost always the right answer).
+     * This is an experiments-gated escape hatch, not a setting with a
+     * happy place.
+     */
+    val advertisedVersion: String = "",
+    /**
+     * Protocol number to advertise alongside [advertisedVersion]. Zero
+     * means "use the core default", which only makes sense when the
+     * version override is blank too.
+     */
+    val advertisedProtocol: Int = 0,
 ) {
     /**
      * Returns a human-readable complaint about the settings, or null if
@@ -34,6 +47,18 @@ data class NodeSettings(
         }
         if (maxPlayers !in 1..100) {
             return "Maximum players must be between 1 and 100."
+        }
+        if (advertisedVersion.isBlank()) {
+            if (advertisedProtocol != 0) {
+                return "Protocol override needs a version override to go with it."
+            }
+        } else {
+            if (advertisedVersion.any(Char::isWhitespace) || advertisedVersion.length > 32) {
+                return "Minecraft version must be 1-32 characters with no spaces."
+            }
+            if (advertisedProtocol !in 1..65535) {
+                return "Protocol must be between 1 and 65535 when overriding the version."
+            }
         }
         return null
     }

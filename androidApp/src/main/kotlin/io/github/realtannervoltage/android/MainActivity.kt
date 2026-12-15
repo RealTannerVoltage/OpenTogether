@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import io.github.realtannervoltage.android.node.BroadcastNodeService
 import io.github.realtannervoltage.android.node.NodeLogger
 import io.github.realtannervoltage.shared.node.NodeEngine
+import io.github.realtannervoltage.shared.ui.AppPreferences
 import io.github.realtannervoltage.shared.ui.NodeScreen
 import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
 import io.github.realtannervoltage.shared.ui.isOfficialFingerprint
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         val baseDir = File(filesDir, "")
+        // load app settings before composing so the theme override is
+        // already in force for the first frame
+        AppPreferences.load(baseDir)
         val officialBuild = isOfficialFingerprint(appSigningFingerprint(this))
         val appVersion = try {
             packageManager.getPackageInfo(packageName, 0).versionName

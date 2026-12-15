@@ -16,6 +16,11 @@ public class SessionInfo {
     private int port;
     private CoreConfig.SessionConfig.SessionInfo.GameMode gameMode = CoreConfig.SessionConfig.SessionInfo.GameMode.Survival;
 
+    // OpenTable modification: optional overrides for what the session says
+    // it is. Null/zero falls back to whatever the core codec claims.
+    private String versionOverride = null;
+    private int protocolOverride = 0;
+
     public SessionInfo() {
     }
 
@@ -53,11 +58,29 @@ public class SessionInfo {
     }
 
     public String getVersion() {
+        // OpenTable modification: the experiments panel can lie about the
+        // Minecraft version, everyone else gets the truth
+        if (versionOverride != null && !versionOverride.trim().isEmpty()) {
+            return versionOverride.trim();
+        }
         return Constants.BEDROCK_CODEC.getMinecraftVersion();
     }
 
     public int getProtocol() {
+        // OpenTable modification: same story for the protocol number
+        if (protocolOverride > 0) {
+            return protocolOverride;
+        }
         return Constants.BEDROCK_CODEC.getProtocolVersion();
+    }
+
+    // OpenTable modification: setters for the version/protocol overrides
+    public void setVersionOverride(String versionOverride) {
+        this.versionOverride = versionOverride;
+    }
+
+    public void setProtocolOverride(int protocolOverride) {
+        this.protocolOverride = protocolOverride;
     }
 
     public int getPlayers() {
@@ -111,6 +134,10 @@ public class SessionInfo {
     public SessionInfo copy() {
         SessionInfo copy = new SessionInfo(hostName, worldName, players, maxPlayers, ip, port);
         copy.setGameMode(gameMode);
+        // OpenTable modification: a copy that forgets its version override
+        // would quietly start advertising the truth again
+        copy.setVersionOverride(versionOverride);
+        copy.setProtocolOverride(protocolOverride);
         return copy;
     }
 

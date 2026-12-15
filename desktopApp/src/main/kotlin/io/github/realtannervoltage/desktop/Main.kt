@@ -1,6 +1,5 @@
 package io.github.realtannervoltage.desktop
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -20,9 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.FilterNone
+import androidx.compose.material.icons.rounded.Minimize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,13 +48,16 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.realtannervoltage.shared.node.NodeEngine
+import io.github.realtannervoltage.shared.ui.AppPreferences
 import io.github.realtannervoltage.shared.ui.NodeScreen
 import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
 import java.awt.Cursor
 import java.awt.Frame
+import java.awt.Point
 import java.awt.Rectangle
 import java.io.File
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 // the strip we draw instead of whatever windows or the wm came up with
 private val ChromeHeight = 44.dp
@@ -69,6 +72,9 @@ private val CloseRed = Color(0xFFE81123)
 
 fun main() = application {
     val baseDir = desktopBaseDir()
+    // pull app settings in before composing so the theme override is
+    // already in force for the first frame
+    AppPreferences.load(baseDir)
     val officialBuild = isOfficialDesktopBuild()
     val state = rememberWindowState(width = 780.dp, height = 640.dp)
 
@@ -85,6 +91,29 @@ fun main() = application {
         undecorated = true,
         transparent = true,
     ) {
+        // handed to NodeScreen so its app bar drags the window too; the
+        // whole top of the window should feel like one big title bar
+        val topBarDrag = Modifier
+            .pointerInput(Unit) {
+                var origin: Point? = null
+                detectDragGestures(
+                    onDragStart = { origin = window.location },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        origin?.let {
+                            window.setLocation(
+                                (it.x + amount.x).roundToInt(),
+                                (it.y + amount.y).roundToInt(),
+                            )
+                        }
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                // double click on the app bar does what the real title bar
+                // does, muscle memory is sacred
+                detectTapGestures(onDoubleTap = { toggleMaximized(state) })
+            }
         OpenTogetherTheme {
             Box(Modifier.fillMaxSize()) {
                 // the clip is what makes the app itself curved; maximized
@@ -103,6 +132,7 @@ fun main() = application {
                             startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
                             stopBroadcast = { NodeEngine.stop() },
                             officialBuild = officialBuild,
+                            topBarModifier = topBarDrag,
                         )
                     }
                 }
@@ -134,7 +164,7 @@ private fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
                     },
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(
+                androidx.compose.material3.Text(
                     "OpenTogether",
                     modifier = Modifier.padding(start = 14.dp),
                     style = MaterialTheme.typography.labelLarge,
@@ -146,15 +176,33 @@ private fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
         // WindowScope.window is a plain java.awt.Window; the real object is a
         // ComposeWindow, which is a JFrame, which knows how to iconify
         ChromeButton(onClick = { (window as ComposeWindow).setState(Frame.ICONIFIED) }, hoverColor = neutralHover) {
-            MinimizeGlyph()
+            ChromeIcon(Icons.Rounded.Minimize, hovered = it)
         }
         ChromeButton(onClick = { toggleMaximized(state) }, hoverColor = neutralHover) {
-            MaximizeGlyph(maximized = state.placement == WindowPlacement.Maximized)
+            ChromeIcon(
+                if (state.placement == WindowPlacement.Maximized) Icons.Rounded.FilterNone else Icons.Rounded.CropSquare,
+                hovered = it,
+            )
         }
         ChromeButton(onClick = onClose, hoverColor = CloseRed) {
-            CloseGlyph(hovered = it)
+            // on the red hover the gray icon would vanish, so it goes white
+            ChromeIcon(Icons.Rounded.Close, hovered = it, tintOverride = if (it) Color.White else null)
         }
     }
+}
+
+@Composable
+private fun ChromeIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    hovered: Boolean,
+    tintOverride: Color? = null,
+) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = tintOverride ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
 }
 
 @Composable
@@ -174,61 +222,6 @@ private fun ChromeButton(
         contentAlignment = Alignment.Center,
     ) {
         glyph(hovered)
-    }
-}
-
-@Composable
-private fun MinimizeGlyph() {
-    val line = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(12.dp, 12.dp)) {
-        drawLine(
-            line,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = 1.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-    }
-}
-
-@Composable
-private fun MaximizeGlyph(maximized: Boolean) {
-    val line = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(12.dp)) {
-        val s = 1.dp.toPx()
-        if (!maximized) {
-            drawRect(
-                line,
-                topLeft = Offset(s, s),
-                size = Size(size.width - 2 * s, size.height - 2 * s),
-                style = Stroke(s),
-            )
-        } else {
-            // the restore glyph: two squares fighting for the same spot
-            drawRect(
-                line,
-                topLeft = Offset(3 * s, s),
-                size = Size(size.width - 4 * s, size.height - 4 * s),
-                style = Stroke(s),
-            )
-            drawRect(
-                line,
-                topLeft = Offset(s, 3 * s),
-                size = Size(size.width - 4 * s, size.height - 4 * s),
-                style = Stroke(s),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CloseGlyph(hovered: Boolean) {
-    // on the red hover the gray line would vanish, so the X goes white
-    val line = if (hovered) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(12.dp)) {
-        val s = 1.dp.toPx()
-        drawLine(line, Offset(s, s), Offset(size.width - s, size.height - s), 1.dp.toPx(), StrokeCap.Round)
-        drawLine(line, Offset(size.width - s, s), Offset(s, size.height - s), 1.dp.toPx(), StrokeCap.Round)
     }
 }
 

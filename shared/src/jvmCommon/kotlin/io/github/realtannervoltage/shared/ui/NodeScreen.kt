@@ -5,14 +5,15 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAddAlt
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.VideogameAsset
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,20 +57,24 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,12 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -73,6 +97,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import com.rtm516.mcxboxbroadcast.core.Constants
+import io.github.realtannervoltage.shared.node.Accounts
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.node.NodeSettings
 import io.github.realtannervoltage.shared.node.loadNodeSettings
@@ -90,7 +116,7 @@ private val twoColumnBreakpoint = 840.dp
 
 private val maxContentWidth = 1100.dp
 
-private enum class NodeTab { Home, About }
+private enum class NodeTab { Home, Settings, About }
 
 /**
  * URLs that show up in log lines come from the engine, not the user, so
@@ -103,6 +129,8 @@ private val urlRegex = Regex("https?://\\S+")
  * the log. The host app wires up [startBroadcast] and [stopBroadcast]; on
  * Android that also kicks off the foreground service. [officialBuild] and
  * [appVersion] feed the About screen; null means the host couldn't tell.
+ * [topBarModifier] lets the desktop app hand in a drag-the-window
+ * modifier so the app bar drags like a real title bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +140,7 @@ fun NodeScreen(
     stopBroadcast: () -> Unit,
     officialBuild: Boolean? = null,
     appVersion: String? = null,
+    topBarModifier: Modifier = Modifier,
 ) {
     val saved = remember { loadNodeSettings(baseDir) }
 
@@ -132,7 +161,10 @@ fun NodeScreen(
     val running = status is NodeEngine.Status.Running || status is NodeEngine.Status.Starting
 
     fun currentSettings(): NodeSettings? {
-        val settings = NodeSettings(
+        // Start from what's on disk so values changed in the Settings tab
+        // (theme, experiments, version override, accounts) survive the
+        // home tab's save instead of getting flattened by it.
+        val settings = loadNodeSettings(baseDir).copy(
             remoteAddress = remoteAddress.trim(),
             remotePort = remotePort.toIntOrNull() ?: 0,
             hostName = hostName.trim(),
@@ -151,7 +183,7 @@ fun NodeScreen(
     }
 
     val settingsBlock: @Composable ColumnScope.() -> Unit = {
-        SectionLabel("Server")
+        SectionLabel("Server", Icons.Rounded.Dns)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -175,7 +207,7 @@ fun NodeScreen(
             }
         }
 
-        SectionLabel("Broadcast")
+        SectionLabel("Broadcast", Icons.Rounded.Podcasts)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -245,6 +277,11 @@ fun NodeScreen(
                     .weight(1f)
                     .height(56.dp),
             ) {
+                Icon(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
                 Text(
                     "Start broadcast",
                     style = MaterialTheme.typography.titleMedium,
@@ -261,6 +298,11 @@ fun NodeScreen(
                     .weight(1f)
                     .height(56.dp),
             ) {
+                Icon(
+                    Icons.Rounded.Stop,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
                 Text(
                     "Stop",
                     style = MaterialTheme.typography.titleMedium,
@@ -271,6 +313,11 @@ fun NodeScreen(
 
     val logBlock: @Composable ColumnScope.() -> Unit = {
         TextButton(onClick = { showLog = !showLog }) {
+            Icon(
+                Icons.Rounded.Terminal,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
             Text(if (showLog) "Hide log" else "Show log")
         }
         if (showLog) {
@@ -281,7 +328,18 @@ fun NodeScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(if (tab == NodeTab.About) "About" else "OpenTogether") },
+                title = {
+                    Text(
+                        when (tab) {
+                            NodeTab.Home -> "OpenTogether"
+                            NodeTab.Settings -> "Settings"
+                            NodeTab.About -> "About"
+                        }
+                    )
+                },
+                // the desktop app wraps this in a drag-the-window modifier,
+                // so the app bar drags the window like a second title bar
+                modifier = topBarModifier,
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                 ),
@@ -292,13 +350,19 @@ fun NodeScreen(
                 NavigationBarItem(
                     selected = tab == NodeTab.Home,
                     onClick = { tab = NodeTab.Home },
-                    icon = { HomeGlyph() },
+                    icon = { Icon(Icons.Rounded.Home, contentDescription = "Home") },
                     label = { Text("Home") },
+                )
+                NavigationBarItem(
+                    selected = tab == NodeTab.Settings,
+                    onClick = { tab = NodeTab.Settings },
+                    icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") },
+                    label = { Text("Settings") },
                 )
                 NavigationBarItem(
                     selected = tab == NodeTab.About,
                     onClick = { tab = NodeTab.About },
-                    icon = { InfoGlyph() },
+                    icon = { Icon(Icons.Rounded.Info, contentDescription = "About") },
                     label = { Text("About") },
                 )
             }
@@ -324,6 +388,23 @@ fun NodeScreen(
                         AboutScreen(
                             officialBuild = officialBuild,
                             appVersion = appVersion,
+                            baseDir = baseDir,
+                        )
+                    }
+                }
+            } else if (tab == NodeTab.Settings) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = if (maxWidth >= twoColumnBreakpoint) 32.dp else 0.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth(),
+                    ) {
+                        SettingsTab(
                             baseDir = baseDir,
                         )
                     }
@@ -374,62 +455,22 @@ fun NodeScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+private fun SectionLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
         modifier = Modifier.padding(top = 4.dp),
-    )
-}
-
-/**
- * The bottom nav icons, hand-drawn on a canvas so neither app has to drag
- * in an icon library for two glyphs. Tint follows LocalContentColor, which
- * NavigationBarItem sets for both the selected and sleeping states.
- */
-@Composable
-private fun HomeGlyph() {
-    val tint = LocalContentColor.current
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        val roof = Path().apply {
-            moveTo(w * 0.5f, w * 0.12f)
-            lineTo(w * 0.9f, w * 0.44f)
-            lineTo(w * 0.78f, w * 0.44f)
-            lineTo(w * 0.5f, w * 0.23f)
-            lineTo(w * 0.22f, w * 0.44f)
-            lineTo(w * 0.1f, w * 0.44f)
-            close()
-        }
-        drawPath(roof, tint)
-        val body = Path().apply {
-            moveTo(w * 0.18f, w * 0.5f)
-            lineTo(w * 0.18f, w * 0.86f)
-            lineTo(w * 0.42f, w * 0.86f)
-            lineTo(w * 0.42f, w * 0.64f)
-            lineTo(w * 0.58f, w * 0.64f)
-            lineTo(w * 0.58f, w * 0.86f)
-            lineTo(w * 0.82f, w * 0.86f)
-            lineTo(w * 0.82f, w * 0.5f)
-            close()
-        }
-        drawPath(body, tint)
-    }
-}
-
-@Composable
-private fun InfoGlyph() {
-    val tint = LocalContentColor.current
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val w = size.width
-        drawCircle(tint, radius = w * 0.42f, style = Stroke(width = w / 12f))
-        drawCircle(tint, radius = w / 13f, center = Offset(w * 0.5f, w * 0.32f))
-        drawRoundRect(
-            tint,
-            topLeft = Offset(w * 0.44f, w * 0.45f),
-            size = Size(w * 0.12f, w * 0.32f),
-            cornerRadius = CornerRadius(w * 0.06f),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
@@ -468,7 +509,18 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Microsoft sign-in", style = MaterialTheme.typography.titleMedium)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.Key,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text("Microsoft sign-in", style = MaterialTheme.typography.titleMedium)
+            }
             Text(
                 "Open this URL in a browser (any device works) or tap it, and enter the code before it expires:",
                 style = MaterialTheme.typography.bodyMedium,
@@ -505,6 +557,11 @@ private fun SignInCard(code: NodeEngine.DeviceCode) {
                 onClick = { uriHandler.openUri(microsoftDeviceSignInUrl(code.userCode)) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
                 Text("Open in browser")
             }
         }
@@ -638,5 +695,329 @@ private fun StatusCard(
                 color = onContainer,
             )
         }
+    }
+}
+
+/**
+ * Accounts, theme, experiments, and the version override. Everything here
+ * persists the moment it changes, so nothing on this tab depends on the
+ * user remembering to press anything.
+ */
+@Composable
+private fun SettingsTab(baseDir: File) {
+    val appSettings by AppPreferences.settings.collectAsState()
+    var accounts by remember { mutableStateOf(Accounts.list(baseDir)) }
+    var activeAccount by remember { mutableStateOf(Accounts.active(baseDir)) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var deleteCandidate by remember { mutableStateOf<String?>(null) }
+    var newAccountName by remember { mutableStateOf("") }
+
+    val versionSaved = remember { loadNodeSettings(baseDir) }
+    var versionText by remember { mutableStateOf(versionSaved.advertisedVersion) }
+    var protocolText by remember {
+        mutableStateOf(versionSaved.advertisedProtocol.takeIf { it > 0 }?.toString() ?: "")
+    }
+    var versionError by remember { mutableStateOf<String?>(null) }
+
+    fun refreshAccounts() {
+        accounts = Accounts.list(baseDir)
+        activeAccount = Accounts.active(baseDir)
+    }
+
+    fun persistVersion(version: String, protocol: String): Boolean {
+        val error = NodeSettings(advertisedVersion = version, advertisedProtocol = protocol.toIntOrNull() ?: 0)
+            .validate()
+        versionError = error
+        if (error != null) return false
+        saveNodeSettings(
+            baseDir,
+            loadNodeSettings(baseDir).copy(
+                advertisedVersion = version.trim(),
+                advertisedProtocol = protocol.toIntOrNull() ?: 0,
+            ),
+        )
+        return true
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SectionLabel("Accounts", Icons.Rounded.Person)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    "Saved Microsoft accounts. The active one is what signs in on the next broadcast; " +
+                        "switching while a broadcast runs does nothing until you stop and start again.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                if (accounts.isEmpty()) {
+                    Text(
+                        "No accounts yet. Add one and start a broadcast to sign in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    accounts.forEachIndexed { index, name ->
+                        if (index > 0) HorizontalDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    Accounts.setActive(baseDir, name)
+                                    refreshAccounts()
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = activeAccount == name,
+                                onClick = {
+                                    Accounts.setActive(baseDir, name)
+                                    refreshAccounts()
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    Accounts.gamertagOf(baseDir, name)?.let { "Gamertag: $it" }
+                                        ?: if (Accounts.hasTokens(baseDir, name)) "signed in" else "not signed in yet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(onClick = { deleteCandidate = name }) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = "Delete $name",
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        newAccountName = ""
+                        showAddDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.PersonAddAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Add account")
+                }
+            }
+        }
+
+        SectionLabel("Appearance", Icons.Rounded.Palette)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Light or dark. System follows whatever the device is doing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val themeOptions = listOf(
+                    AppSettings.SYSTEM to Icons.Rounded.BrightnessAuto,
+                    AppSettings.LIGHT to Icons.Rounded.LightMode,
+                    AppSettings.DARK to Icons.Rounded.DarkMode,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    themeOptions.forEachIndexed { index, (value, icon) ->
+                        SegmentedButton(
+                            selected = appSettings.theme == value,
+                            onClick = { AppPreferences.update(baseDir) { it.copy(theme = value) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, themeOptions.size),
+                            icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = {
+                                Text(
+                                    when (value) {
+                                        AppSettings.LIGHT -> "Light"
+                                        AppSettings.DARK -> "Dark"
+                                        else -> "System"
+                                    }
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        SectionLabel("Experiments", Icons.Rounded.Science)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Enable experiments", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Features that work but might bite. Currently: claiming to be a different Minecraft version.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = appSettings.experiments,
+                        onCheckedChange = { enabled ->
+                            AppPreferences.update(baseDir) { it.copy(experiments = enabled) }
+                        },
+                    )
+                }
+            }
+        }
+
+        if (appSettings.experiments) {
+            SectionLabel("Minecraft version", Icons.Rounded.VideogameAsset)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "What the broadcast session says it is, so old clients don't hide the join button. " +
+                            "The core normally advertises " +
+                            Constants.BEDROCK_CODEC.minecraftVersion +
+                            " (protocol " + Constants.BEDROCK_CODEC.protocolVersion + "). " +
+                            "Wrong numbers here mean nobody can join, which is on you.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = versionText,
+                        onValueChange = { versionText = it },
+                        label = { Text("Minecraft version") },
+                        placeholder = { Text("default") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = protocolText,
+                        onValueChange = { protocolText = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Protocol number") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    versionError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Button(
+                            onClick = { persistVersion(versionText, protocolText) },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Apply version")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                versionText = ""
+                                protocolText = ""
+                                persistVersion("", "")
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Use default")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "The account signs in with a device code the next time you start a broadcast. " +
+                            "Names are just labels for the saved profiles.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = newAccountName,
+                        onValueChange = { newAccountName = it },
+                        label = { Text("Account name") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (Accounts.add(baseDir, newAccountName)) {
+                            refreshAccounts()
+                            showAddDialog = false
+                        }
+                    },
+                    enabled = Accounts.sanitize(newAccountName).isNotBlank(),
+                ) {
+                    Text("Add")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    deleteCandidate?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("Delete $name?") },
+            text = {
+                Text(
+                    "The saved sign-in tokens for this account get thrown out. " +
+                        "You'd have to sign in again to use it.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        Accounts.delete(baseDir, name)
+                        refreshAccounts()
+                        deleteCandidate = null
+                    },
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

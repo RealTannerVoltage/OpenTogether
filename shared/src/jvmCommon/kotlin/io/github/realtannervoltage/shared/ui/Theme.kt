@@ -8,6 +8,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -76,14 +78,19 @@ private val AppShapes = Shapes(
 )
 
 /**
- * One theme for both apps: light or dark straight from the system, and on
- * Android 12+ Material You wallpaper colors call the shots. When there is
- * no dynamic palette (desktop, older Android) the grassy green fallback
- * below gets its turn. Lives in shared so neither app carries its own.
+ * One theme for both apps: light or dark from the system unless the user
+ * overrode it in Settings, and on Android 12+ Material You wallpaper
+ * colors call the shots. When there is no dynamic palette (desktop, older
+ * Android) the grassy green fallback below gets its turn. Lives in shared
+ * so neither app carries its own.
  */
 @Composable
 fun OpenTogetherTheme(content: @Composable () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = when (AppPreferences.settings.collectAsState().value.theme) {
+        AppSettings.LIGHT -> false
+        AppSettings.DARK -> true
+        else -> isSystemInDarkTheme()
+    }
     val colorScheme = dynamicColorScheme(darkTheme)
         ?: if (darkTheme) DarkColors else LightColors
     MaterialTheme(
