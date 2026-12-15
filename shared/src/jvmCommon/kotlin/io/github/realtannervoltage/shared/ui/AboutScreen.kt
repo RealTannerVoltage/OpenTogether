@@ -12,23 +12,32 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import java.io.File
 
 /**
  * The About screen: what this app is, the license, and whether the build
  * you're running actually came off the project's release key. The host app
  * does the signature check and hands the verdict over as [officialBuild]
- * (null means it couldn't even read the signature).
+ * (null means it couldn't even read the signature). Credits come from the
+ * GitHub contributor list, cached on disk in [baseDir], with a built-in
+ * fallback crew for when GitHub is unreachable.
  */
 @Composable
 fun AboutScreen(
     officialBuild: Boolean?,
     appVersion: String?,
+    baseDir: File,
 ) {
+    val credits by produceState(Credits.defaults, baseDir) {
+        value = Credits.load(baseDir)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,9 +142,27 @@ fun AboutScreen(
             }
         }
 
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Credits", style = MaterialTheme.typography.titleMedium)
+                credits.forEach { credit ->
+                    Text(
+                        buildString {
+                            append(credit.login)
+                            credit.contributions?.let { append("  ·  $it commits") }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = if (credit.contributions != null) FontFamily.Monospace else null,
+                    )
+                }
+            }
+        }
+
         Text(
-            "Built by RealTannerVoltage and the mistral-vibe pair programmer, with daily builds by " +
-                "github-actions[bot], who never complains.",
+            "Daily builds by github-actions[bot], who never complains.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

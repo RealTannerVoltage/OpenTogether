@@ -287,6 +287,7 @@ fun NodeScreen(
                         AboutScreen(
                             officialBuild = officialBuild,
                             appVersion = appVersion,
+                            baseDir = baseDir,
                         )
                     }
                 }
