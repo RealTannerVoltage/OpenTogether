@@ -9,6 +9,7 @@ import java.io.File
 
 fun main() = application {
     val baseDir = desktopBaseDir()
+    val officialBuild = isOfficialDesktopBuild()
 
     Window(
         onCloseRequest = {
@@ -23,6 +24,7 @@ fun main() = application {
                 baseDir = baseDir,
                 startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
                 stopBroadcast = { NodeEngine.stop() },
+                officialBuild = officialBuild,
             )
         }
     }

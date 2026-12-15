@@ -11,6 +11,7 @@ import io.github.realtannervoltage.android.node.NodeLogger
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.ui.NodeScreen
 import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
+import io.github.realtannervoltage.shared.ui.isOfficialFingerprint
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -21,10 +22,18 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         val baseDir = File(filesDir, "")
+        val officialBuild = isOfficialFingerprint(appSigningFingerprint(this))
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (t: Throwable) {
+            null
+        }
         setContent {
             OpenTogetherTheme {
                 NodeScreen(
                     baseDir = baseDir,
+                    officialBuild = officialBuild,
+                    appVersion = appVersion,
                     startBroadcast = { settings ->
                         BroadcastNodeService.start(this)
                         NodeEngine.start(baseDir, settings, NodeLogger)

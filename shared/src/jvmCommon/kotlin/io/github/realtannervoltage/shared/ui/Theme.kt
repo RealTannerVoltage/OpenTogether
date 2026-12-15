@@ -1,11 +1,14 @@
 package io.github.realtannervoltage.shared.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF2F6B33),
@@ -20,12 +23,17 @@ private val LightColors = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFBCEBF0),
     onTertiaryContainer = Color(0xFF002023),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
     background = Color(0xFFF7FBF2),
     onBackground = Color(0xFF181D17),
     surface = Color(0xFFF7FBF2),
     onSurface = Color(0xFF181D17),
     surfaceVariant = Color(0xFFDEE5D9),
     onSurfaceVariant = Color(0xFF424940),
+    outline = Color(0xFF72796F),
 )
 
 private val DarkColors = darkColorScheme(
@@ -41,12 +49,29 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF00363B),
     tertiaryContainer = Color(0xFF1F4D52),
     onTertiaryContainer = Color(0xFFBCEBF0),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
     background = Color(0xFF10140F),
     onBackground = Color(0xFFDFE4DB),
     surface = Color(0xFF10140F),
     onSurface = Color(0xFFDFE4DB),
     surfaceVariant = Color(0xFF424940),
     onSurfaceVariant = Color(0xFFC2C9BD),
+    outline = Color(0xFF8C9388),
+)
+
+/**
+ * Rounder than stock, because a broadcaster app that looks like a banking
+ * app would be sad.
+ */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /**
@@ -57,6 +82,7 @@ private val DarkColors = darkColorScheme(
 fun OpenTogetherTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        shapes = AppShapes,
         content = content,
     )
 }
