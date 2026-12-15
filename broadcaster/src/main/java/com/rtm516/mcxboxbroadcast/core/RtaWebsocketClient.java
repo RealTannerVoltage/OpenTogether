@@ -1,5 +1,6 @@
 package com.rtm516.mcxboxbroadcast.core;
 
+import com.rtm516.mcxboxbroadcast.core.exceptions.RtaAuthException;
 import com.rtm516.mcxboxbroadcast.core.exceptions.SessionUpdateException;
 import com.rtm516.mcxboxbroadcast.core.models.ws.MessageType;
 import org.java_websocket.client.WebSocketClient;
@@ -136,13 +137,37 @@ public class RtaWebsocketClient extends WebSocketClient {
         // a debug line nobody will ever see.
         String reasonString = reason == null ? "" : reason;
         if (!connectionIdFuture.isDone()) {
-            String detail = "RTA Websocket [" + connectionId + "] disconnected before connectionId was received (code " + code + (reasonString.isEmpty() ? "" : ": " + reasonString) + ")";
-            connectionIdFuture.completeExceptionally(new Exception(detail));
-            logger.warn(detail);
+            RtaAuthException authRejection = authRejectionFor(code, reasonString);
+            if (authRejection != null) {
+                // No tokens or headers in this message, just the verdict
+                logger.warn(authRejection.getMessage());
+                connectionIdFuture.completeExceptionally(authRejection);
+            } else {
+                String detail = "RTA Websocket [" + connectionId + "] disconnected before connectionId was received (code " + code + (reasonString.isEmpty() ? "" : ": " + reasonString) + ")";
+                connectionIdFuture.completeExceptionally(new Exception(detail));
+                logger.warn(detail);
+            }
         }
 
         String reasonDisplay = reasonString.isEmpty() && code == 1000 ? "Normal close" : reasonString;
         logger.debug("RTA Websocket [" + connectionId + "] disconnected: " + reasonDisplay + " (" + code + ")");
+    }
+
+    /**
+     * OpenTable modification: java-websocket reports a rejected HTTP upgrade
+     * as close code 1002 with the status line in the reason. A 401 there
+     * means Xbox refused our Authorization header, which is an authentication
+     * failure and deserves its own exception type.
+     *
+     * @param code   The websocket close code
+     * @param reason The close reason from the handshake, may be null
+     * @return The auth exception, or null when this was not a 401 rejection
+     */
+    public static RtaAuthException authRejectionFor(int code, String reason) {
+        if (code == 1002 && reason != null && reason.contains("401")) {
+            return new RtaAuthException("RTA authentication was rejected (401 Unauthorized). The Xbox sign-in token is missing, stale or revoked.");
+        }
+        return null;
     }
 
     /**

@@ -233,6 +233,22 @@ public class AuthManager {
     }
 
     /**
+     * OpenTable modification: force a fresh Xbox Live XSTS token even if the
+     * cached one doesn't think it is expired yet. RTA answers HTTP 401 when
+     * the token is stale or revoked, and Holder.getUpToDate() happily hands
+     * such a token back because its own clock says it is still good.
+     *
+     * @throws IOException If Xbox refuses to issue a fresh token
+     */
+    public void forceRefreshXstsToken() throws IOException {
+        if (authManager == null) {
+            logger.debug("Not signed in yet, so there is no Xbox token to refresh");
+            return;
+        }
+        authManager.getXboxLiveXstsToken().refresh();
+    }
+
+    /**
      * Get the Gamertag of the current user
      *
      * @return The Gamertag of the current user, or null when the account has no Xbox profile (yet)

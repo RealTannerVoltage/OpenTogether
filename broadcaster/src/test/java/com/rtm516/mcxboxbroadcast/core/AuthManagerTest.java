@@ -107,4 +107,12 @@ public class AuthManagerTest {
         assertNull(authManager.getGamertag());
         assertNull(authManager.getXuid());
     }
+
+    @Test
+    public void forcedTokenRefreshBeforeSignInIsANoOpNotACrash() {
+        AuthManager authManager = new AuthManager(NO_NOTIFICATIONS, NO_STORAGE, QUIET);
+
+        // No auth manager yet: nothing to refresh, and that must not throw
+        authManager.forceRefreshXstsToken();
+    }
 }

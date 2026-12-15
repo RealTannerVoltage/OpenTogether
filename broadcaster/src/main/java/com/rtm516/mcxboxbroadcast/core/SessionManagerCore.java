@@ -2,6 +2,7 @@ package com.rtm516.mcxboxbroadcast.core;
 
 import com.google.gson.JsonParseException;
 import com.rtm516.mcxboxbroadcast.core.exceptions.AgeVerificationException;
+import com.rtm516.mcxboxbroadcast.core.exceptions.RtaAuthException;
 import com.rtm516.mcxboxbroadcast.core.exceptions.SessionCreationException;
 import com.rtm516.mcxboxbroadcast.core.exceptions.SessionUpdateException;
 import com.rtm516.mcxboxbroadcast.core.models.privacy.PrivacySettingsResponse;
@@ -229,7 +230,11 @@ public abstract class SessionManagerCore {
             // socket before the connectionId arrives, especially right after
             // sign-in. One unlucky disconnect shouldn't kill the session, so
             // take a few swings with a fresh socket (and token) each time.
+            // An HTTP 401 on the handshake is different: that is Xbox
+            // rejecting our credentials, so refresh them once and stop
+            // hammering if they are still refused.
             SessionCreationException failure = null;
+            boolean credentialsRefreshed = false;
             for (int attempt = 1; attempt <= 3; attempt++) {
                 setupRtaWebsocket();
                 try {
@@ -240,20 +245,38 @@ public abstract class SessionManagerCore {
                     this.sessionInfo.setConnectionId(connectionId);
                     failure = null;
                     break;
-                } catch (ExecutionException | TimeoutException e) {
-                    failure = new SessionCreationException("Unable to get connectionId for session: " + e.getMessage(), e);
-                    logger.warn("RTA websocket attempt " + attempt + " of 3 failed: " + e.getMessage());
-                    if (attempt < 3) {
-                        try {
-                            Thread.sleep(1000);
-                        } catch (InterruptedException wake) {
-                            Thread.currentThread().interrupt();
-                            throw new SessionCreationException("Interrupted while retrying the RTA websocket", wake);
-                        }
-                    }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new SessionCreationException("Interrupted while waiting for the RTA connectionId", e);
+                } catch (ExecutionException | TimeoutException e) {
+                    Throwable cause = e instanceof ExecutionException ? e.getCause() : e;
+                    if (cause instanceof RtaAuthException) {
+                        failure = new SessionCreationException("RTA authentication was rejected (401 Unauthorized). The Xbox sign-in has gone stale, sign in again and start the broadcast.", cause);
+                        if (credentialsRefreshed) {
+                            logger.error("RTA still rejects the refreshed Xbox token (401), giving up. Sign in again and retry.");
+                            break;
+                        }
+                        logger.warn("RTA rejected the Xbox token (401), forcing a refresh and trying once more...");
+                        try {
+                            forceRefreshXstsToken();
+                            credentialsRefreshed = true;
+                        } catch (IOException refreshFailure) {
+                            logger.error("Failed to force-refresh the Xbox token after RTA rejected it", refreshFailure);
+                            break;
+                        }
+                    } else {
+                        String message = cause != null ? cause.getMessage() : e.getMessage();
+                        failure = new SessionCreationException("Unable to get connectionId for session: " + message, e);
+                        logger.warn("RTA websocket attempt " + attempt + " of 3 failed: " + message);
+                        if (attempt < 3) {
+                            try {
+                                Thread.sleep(1000);
+                            } catch (InterruptedException wake) {
+                                Thread.currentThread().interrupt();
+                                throw new SessionCreationException("Interrupted while retrying the RTA websocket", wake);
+                            }
+                        }
+                    }
                 }
             }
             if (failure != null) {
@@ -448,6 +471,17 @@ public abstract class SessionManagerCore {
      */
     protected String waitForConnectionId() throws InterruptedException, ExecutionException, TimeoutException {
         return this.rtaWebsocket.getConnectionIdFuture().get(Constants.WEBSOCKET_CONNECTION_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+    }
+
+    /**
+     * OpenTable modification: force-refresh the XBL XSTS token used for the
+     * RTA websocket. Used when Xbox answers the handshake with 401, so a
+     * retry actually carries new credentials instead of the rejected ones.
+     *
+     * @throws IOException If Xbox refuses to issue a fresh token
+     */
+    protected void forceRefreshXstsToken() throws IOException {
+        authManager.forceRefreshXstsToken();
     }
 
     /**
