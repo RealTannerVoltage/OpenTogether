@@ -206,10 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          title="Dev build"
-          if [[ "$BRANCH" != "master" ]]; then
-            title="Dev build (branch: $BRANCH)"
-          fi
+          title="Dev Build ${GITHUB_SHA:0:7}"
           gh release create "$RELEASE_TAG" --target "$BUILT_SHA" --prerelease \
             --title "$title" \
             --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
@@ -294,10 +291,7 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
-          title="Dev build"
-          if [[ "$BRANCH" != "master" ]]; then
-            title="Dev build (branch: $BRANCH)"
-          fi
+          title="Dev Build ${GITHUB_SHA:0:7}"
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
             --title "$title" \
             --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true

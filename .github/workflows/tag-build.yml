@@ -2,7 +2,9 @@ name: Tag build
 
 # this is the production line. you make the tag, this builds it:
 #   git tag v1.0.0 && git push origin v1.0.0
-# and a stable release named after the tag falls out the other end.
+# and a stable release falls out the other end, titled after the tag's
+# description if you annotated it (git tag -a -m "..." v1.0.0), or the
+# plain tag name if you didn't.
 # dev-<sha> tags are the dev chain's own droppings, so tags-ignore keeps
 # them from waking this workflow up. the bot's GITHUB_TOKEN pushes never
 # start workflows anyway, but belts and suspenders live in the same pants.
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       notes: ${{ steps.notes.outputs.notes }}
+      title: ${{ steps.title.outputs.title }}
     steps:
       - name: Check out the tag
         uses: actions/checkout@v4
@@ -57,6 +60,23 @@ jobs:
             echo "STABLE_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Pick the release title
+        id: title
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # annotated tags carry a message, lightweight ones don't. the
+          # message doubles as the release title, the tag name is the
+          # understudy
+          msg=$(git tag -l "$TAG" --format='%(contents:subject)')
+          if [[ -n "$msg" ]]; then
+            echo "title=$msg" >> "$GITHUB_OUTPUT"
+          else
+            echo "title=$TAG" >> "$GITHUB_OUTPUT"
+          fi
+
   headless-test:
     name: Headless test (DonutSMP)
     needs: notes
@@ -87,6 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG_NAME: ${{ github.ref_name }}
+      RELEASE_TITLE: ${{ needs.notes.outputs.title }}
     steps:
       - name: Check out the tag
         uses: actions/checkout@v4
@@ -155,7 +176,16 @@ jobs:
             exit 0
           fi
           git commit -m "ci: tag build for $TAG: refresh credits, bump version code [skip ci]"
-          git tag -f "$TAG" HEAD
+          # a plain git tag -f would sand the annotation off an annotated
+          # tag, and the release title came from that message. rebuild the
+          # tag with its words still attached
+          subject=$(git tag -l "$TAG" --format='%(contents:subject)')
+          if [[ -n "$subject" ]]; then
+            body=$(git tag -l "$TAG" --format='%(contents:body)')
+            printf '%s\n\n%s' "$subject" "$body" | git tag -f -a "$TAG" --file - HEAD
+          else
+            git tag -f "$TAG" HEAD
+          fi
           git push -f origin "refs/tags/$TAG"
 
       - name: Build Android app
@@ -173,7 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          title="OpenTogether $TAG_NAME"
+          title="$RELEASE_TITLE"
           # the notes job already read the history for us; fall back to a stub
           # if it somehow came up empty
           if [[ -n "$STABLE_NOTES" ]]; then
@@ -200,6 +230,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       TAG_NAME: ${{ github.ref_name }}
+      RELEASE_TITLE: ${{ needs.notes.outputs.title }}
     strategy:
       fail-fast: false
       matrix:
@@ -249,7 +280,7 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
-          title="OpenTogether $TAG_NAME"
+          title="$RELEASE_TITLE"
           # same notes the android job got from the notes job, no racing
           if [[ -n "$STABLE_NOTES" ]]; then
             notes="$STABLE_NOTES"
