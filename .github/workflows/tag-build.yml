@@ -1,18 +1,21 @@
 name: Tag build
 
 # this is the production line. you make the tag, this builds it:
-#   git tag v1.0.0 && git push origin v1.0.0
+#   git tag -a v1.0.0 -m "the one where it finally works" v1.0.0
+#   git push origin v1.0.0
 # and a stable release falls out the other end, titled after the tag's
-# description if you annotated it (git tag -a -m "..." v1.0.0), or the
-# plain tag name if you didn't.
-# dev-<sha> tags are the dev chain's own droppings, so tags-ignore keeps
-# them from waking this workflow up. the bot's GITHUB_TOKEN pushes never
-# start workflows anyway, but belts and suspenders live in the same pants.
+# description if you annotated it, or the plain tag name if you didn't.
+#
+# trigger note: tags-ignore alone turned out to be a dud, a real tag push
+# fired nothing. so this listens to every tag and the gate job bounces
+# dev-* ones instead. dev-<sha> tags are the dev chain's own droppings
+# and its GITHUB_TOKEN pushes start no workflows anyway, but belts and
+# suspenders live in the same pants.
 
 on:
   push:
-    tags-ignore:
-      - "dev-*"
+    tags:
+      - "**"
 
 permissions:
   contents: write
@@ -22,8 +25,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    name: Dev tag? Wrong line, buddy
+    runs-on: ubuntu-latest
+    outputs:
+      is_stable: ${{ steps.switch.outputs.is_stable }}
+    steps:
+      - name: A dev-* tag belongs to the dev chain, not here
+        id: switch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_NAME" == dev-* ]]; then
+            echo "is_stable=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_stable=true" >> "$GITHUB_OUTPUT"
+          fi
+
   notes:
     name: Write the release notes
+    needs: gate
+    if: needs.gate.outputs.is_stable == 'true'
     runs-on: ubuntu-latest
     outputs:
       notes: ${{ steps.notes.outputs.notes }}
@@ -79,7 +101,8 @@ jobs:
 
   headless-test:
     name: Headless test (DonutSMP)
-    needs: notes
+    needs: [gate, notes]
+    if: needs.gate.outputs.is_stable == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out the tag
@@ -103,7 +126,8 @@ jobs:
 
   android:
     name: Android
-    needs: notes
+    needs: [gate, notes]
+    if: needs.gate.outputs.is_stable == 'true'
     runs-on: ubuntu-latest
     env:
       TAG_NAME: ${{ github.ref_name }}
@@ -226,7 +250,8 @@ jobs:
 
   desktop:
     name: Desktop (${{ matrix.os-name }})
-    needs: notes
+    needs: [gate, notes]
+    if: needs.gate.outputs.is_stable == 'true'
     runs-on: ${{ matrix.os }}
     env:
       TAG_NAME: ${{ github.ref_name }}
