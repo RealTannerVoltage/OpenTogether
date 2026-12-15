@@ -32,3 +32,6 @@ bin/
 
 # vscode droppings, .idea already gets the same treatment
 .vscode/
+
+# kotlin daemon session junk
+.kotlin/

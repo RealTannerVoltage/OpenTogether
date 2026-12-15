@@ -1,15 +1,75 @@
 package io.github.realtannervoltage.desktop
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowDraggableArea
+import androidx.compose.ui.window.WindowScope
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import io.github.realtannervoltage.shared.node.NodeEngine
 import io.github.realtannervoltage.shared.ui.NodeScreen
 import io.github.realtannervoltage.shared.ui.OpenTogetherTheme
+import java.awt.Cursor
+import java.awt.Frame
+import java.awt.Rectangle
 import java.io.File
+import kotlin.math.max
+
+// the strip we draw instead of whatever windows or the wm came up with
+private val ChromeHeight = 44.dp
+private val ChromeButtonWidth = 46.dp
+// corners get flattened when the window goes full bleed, nobody sees them there
+private val FloatingCorner = 12.dp
+// undecorated means no os resize borders, so we draw invisible grips instead
+private val GripSize = 5.dp
+private val CornerGripSize = 12.dp
+private val MinWindowSize = DpSize(420.dp, 320.dp)
+private val CloseRed = Color(0xFFE81123)
 
 fun main() = application {
     val baseDir = desktopBaseDir()
     val officialBuild = isOfficialDesktopBuild()
+    val state = rememberWindowState(width = 780.dp, height = 640.dp)
 
     Window(
         onCloseRequest = {
@@ -18,15 +78,229 @@ fun main() = application {
             exitApplication()
         },
         title = "OpenTogether",
+        state = state,
+        // fire the os chrome and hire our own: undecorated drops the title
+        // bar, transparent lets the rounded corners show the desktop behind
+        undecorated = true,
+        transparent = true,
     ) {
         OpenTogetherTheme {
-            NodeScreen(
-                baseDir = baseDir,
-                startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
-                stopBroadcast = { NodeEngine.stop() },
-                officialBuild = officialBuild,
+            Box(Modifier.fillMaxSize()) {
+                // the clip is what makes the app itself curved; maximized
+                // windows hug the screen edges, corners there would just
+                // eat screen real estate
+                val corner = if (state.placement == WindowPlacement.Floating) FloatingCorner else 0.dp
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(corner),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        WindowChrome(state)
+                        NodeScreen(
+                            baseDir = baseDir,
+                            startBroadcast = { settings -> NodeEngine.start(baseDir, settings, PrintlnNodeLogger) },
+                            stopBroadcast = { NodeEngine.stop() },
+                            officialBuild = officialBuild,
+                        )
+                    }
+                }
+                // grips go last so they win hit testing over everything,
+                // including the top corners of the chrome buttons
+                WindowResizeGrips(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindowScope.WindowChrome(state: WindowState) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ChromeHeight)
+            .background(MaterialTheme.colorScheme.surface),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WindowDraggableArea(modifier = Modifier.weight(1f).height(ChromeHeight)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        // double click on the bar does what every other title
+                        // bar does, muscle memory is sacred
+                        detectTapGestures(onDoubleClick = { toggleMaximized(state) })
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    "OpenTogether",
+                    modifier = Modifier.padding(start = 14.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val neutralHover = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        ChromeButton(onClick = { window.setState(Frame.ICONIFIED) }, hoverColor = neutralHover) {
+            MinimizeGlyph()
+        }
+        ChromeButton(onClick = { toggleMaximized(state) }, hoverColor = neutralHover) {
+            MaximizeGlyph(maximized = state.placement == WindowPlacement.Maximized)
+        }
+        ChromeButton(onClick = { NodeEngine.stop(); exitApplication() }, hoverColor = CloseRed) {
+            CloseGlyph(hovered = it)
+        }
+    }
+}
+
+@Composable
+private fun ChromeButton(
+    onClick: () -> Unit,
+    hoverColor: Color,
+    glyph: @Composable (hovered: Boolean) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(ChromeButtonWidth, ChromeHeight)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .background(if (hovered) hoverColor else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        glyph(hovered)
+    }
+}
+
+@Composable
+private fun MinimizeGlyph() {
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(12.dp, 12.dp)) {
+        drawLine(
+            line,
+            start = Offset(0f, size.height / 2f),
+            end = Offset(size.width, size.height / 2f),
+            strokeWidth = 1.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun MaximizeGlyph(maximized: Boolean) {
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(12.dp)) {
+        val s = 1.dp.toPx()
+        if (!maximized) {
+            drawRect(
+                line,
+                topLeft = Offset(s, s),
+                size = Size(size.width - 2 * s, size.height - 2 * s),
+                style = Stroke(s),
+            )
+        } else {
+            // the restore glyph: two squares fighting for the same spot
+            drawRect(
+                line,
+                topLeft = Offset(3 * s, s),
+                size = Size(size.width - 4 * s, size.height - 4 * s),
+                style = Stroke(s),
+            )
+            drawRect(
+                line,
+                topLeft = Offset(s, 3 * s),
+                size = Size(size.width - 4 * s, size.height - 4 * s),
+                style = Stroke(s),
             )
         }
+    }
+}
+
+@Composable
+private fun CloseGlyph(hovered: Boolean) {
+    // on the red hover the gray line would vanish, so the X goes white
+    val line = if (hovered) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(12.dp)) {
+        val s = 1.dp.toPx()
+        drawLine(line, Offset(s, s), Offset(size.width - s, size.height - s), 1.dp.toPx(), StrokeCap.Round)
+        drawLine(line, Offset(size.width - s, s), Offset(s, size.height - s), 1.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+private fun toggleMaximized(state: WindowState) {
+    state.placement = if (state.placement == WindowPlacement.Floating) {
+        WindowPlacement.Maximized
+    } else {
+        WindowPlacement.Floating
+    }
+}
+
+private enum class Grip(val cursor: Int) {
+    N(Cursor.N_RESIZE_CURSOR),
+    S(Cursor.S_RESIZE_CURSOR),
+    E(Cursor.E_RESIZE_CURSOR),
+    W(Cursor.W_RESIZE_CURSOR),
+    NE(Cursor.NE_RESIZE_CURSOR),
+    NW(Cursor.NW_RESIZE_CURSOR),
+    SE(Cursor.SE_RESIZE_CURSOR),
+    SW(Cursor.SW_RESIZE_CURSOR),
+}
+
+@Composable
+private fun WindowScope.WindowResizeGrips(state: WindowState) {
+    // a maximized window has nowhere to grow, grips would just be lies
+    if (state.placement != WindowPlacement.Floating) return
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    @Composable
+    fun Grip(grip: Grip, modifier: Modifier) {
+        val icon = remember(grip) { PointerIcon(Cursor.getPredefinedCursor(grip.cursor)) }
+        Box(
+            modifier
+                .pointerHoverIcon(icon)
+                .pointerInput(grip) {
+                    var startBounds: Rectangle? = null
+                    detectDragGestures(
+                        onDragStart = { startBounds = window.bounds },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            val b = startBounds ?: return@detectDragGestures
+                            val touchesE = grip == Grip.E || grip == Grip.NE || grip == Grip.SE
+                            val touchesW = grip == Grip.W || grip == Grip.NW || grip == Grip.SW
+                            val touchesS = grip == Grip.S || grip == Grip.SE || grip == Grip.SW
+                            val touchesN = grip == Grip.N || grip == Grip.NE || grip == Grip.NW
+                            var w = b.width + if (touchesE) amount.x else if (touchesW) -amount.x else 0f
+                            var h = b.height + if (touchesS) amount.y else if (touchesN) -amount.y else 0f
+                            // don't let anyone shrink the app into oblivion
+                            val minW = with(density) { MinWindowSize.width.toPx() }
+                            val minH = with(density) { MinWindowSize.height.toPx() }
+                            w = max(minW, w)
+                            h = max(minH, h)
+                            // dragging the west or north edge moves the window
+                            // so the opposite side stays put, like the real thing
+                            val x = b.x + if (touchesW) (b.width - w) else 0f
+                            val y = b.y + if (touchesN) (b.height - h) else 0f
+                            window.bounds = Rectangle(x.toInt(), y.toInt(), w.toInt(), h.toInt())
+                            // keep the compose state in the loop or it will
+                            // fight us on the next recomposition
+                            state.size = DpSize(w / density.density, h / density.density)
+                        },
+                    )
+                },
+        )
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Grip(Grip.N, Modifier.align(Alignment.TopCenter).fillMaxWidth().height(GripSize))
+        Grip(Grip.S, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(GripSize))
+        Grip(Grip.E, Modifier.align(Alignment.CenterEnd).width(GripSize).fillMaxHeight())
+        Grip(Grip.W, Modifier.align(Alignment.CenterStart).width(GripSize).fillMaxHeight())
+        Grip(Grip.NE, Modifier.align(Alignment.TopEnd).size(CornerGripSize))
+        Grip(Grip.NW, Modifier.align(Alignment.TopStart).size(CornerGripSize))
+        Grip(Grip.SE, Modifier.align(Alignment.BottomEnd).size(CornerGripSize))
+        Grip(Grip.SW, Modifier.align(Alignment.BottomStart).size(CornerGripSize))
     }
 }
 
