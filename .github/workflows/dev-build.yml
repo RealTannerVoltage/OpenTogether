@@ -7,11 +7,11 @@ on:
     - cron: "0 11 * * *"
   workflow_dispatch:
   push:
-    # stable releases ride on tags: any tag not named dev-* is a stable build,
-    # every dev-* tag is a prerelease. the ignore here also stops the workflow
-    # from re-triggering on the tags its own dev releases create.
-    tags-ignore:
-      - "dev-*"
+    # branch pushes only. tags are a different circus over in tag-build.yml.
+    # the bot's own dev-* release tags never trigger anything anyway, because
+    # events made with GITHUB_TOKEN don't start workflows.
+    branches:
+      - "**"
 
 permissions:
   contents: write
@@ -20,18 +20,12 @@ concurrency:
   group: dev-build-${{ github.ref_name }}
   cancel-in-progress: true
 
-env:
-  # stable means a tag push with a name that isn't dev-*. schedule, dispatch
-  # and plain branch refs are all dev/beta builds.
-  IS_STABLE: ${{ github.ref_type == 'tag' && !startsWith(github.ref_name, 'dev-') }}
-
 jobs:
   gate:
     name: Anything new since last run?
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
-      stable_notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Check out the ref that triggered the run
         uses: actions/checkout@v4
@@ -46,7 +40,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          # tag pushes and manual runs are on purpose, those always build
+          # manual runs are on purpose, those always build
           if [[ "$EVENT" != "schedule" ]]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -66,32 +60,6 @@ jobs:
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Write the stable release notes
-        id: notes
-        if: env.IS_STABLE == 'true'
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          # the previous stable tag is any tag that isn't dev-*, minus this one
-          prev=$(git tag --list --sort=-creatordate | grep -v '^dev-' | grep -vxF "$TAG" | head -n1 || true)
-          if [[ -n "$prev" ]]; then
-            body=$(git log --format='- %s' "$prev..$TAG")
-            footer="Full diff: $prev...$TAG"
-          else
-            body="- first stable build, everything before this was dev-* soup"
-            footer=""
-          fi
-          {
-            echo "notes<<STABLE_NOTES_EOF"
-            echo "$body"
-            if [[ -n "$footer" ]]; then echo "$footer"; fi
-            echo ""
-            echo "Signed with the same key as the dev builds, so it installs right over them."
-            echo "STABLE_NOTES_EOF"
-          } >> "$GITHUB_OUTPUT"
 
   headless-test:
     name: Headless test (DonutSMP)
@@ -120,7 +88,6 @@ jobs:
         run: ./gradlew :shared:updateBuiltinCredits
 
       - name: Commit refreshed builtin credits
-        if: env.IS_STABLE != 'true'
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}
@@ -177,29 +144,20 @@ jobs:
             echo "androidVersionCode must be a positive integer" >&2
             exit 1
           fi
-          if [[ "$IS_STABLE" == "true" ]]; then
-            # stable version codes end in 1, sitting one above the dev codes of
-            # the same era (dev ends in 0). tags are carved in stone, so no
-            # committing anything here.
-            stable_code=$((current_code / 10 * 10 + 1))
-            echo "version_code=$stable_code" >> "$GITHUB_OUTPUT"
-            echo "version_name=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            # dev/beta version codes end in 0: jump to the next multiple of 10
-            # above the current one, which also self-heals any stray value
-            branch_code=$((current_code / 10 * 10 + 10))
-            sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
+          # dev/beta version codes end in 0: jump to the next multiple of 10
+          # above the current one, which also self-heals any stray value
+          branch_code=$((current_code / 10 * 10 + 10))
+          sed -i "s/^androidVersionCode=.*/androidVersionCode=$branch_code/" gradle.properties
 
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add gradle.properties
-            # [skip ci] so the bump commit doesn't retrigger this whole circus
-            git commit -m "ci: bump Android version code to $branch_code [skip ci]"
-            git push origin "HEAD:refs/heads/$BRANCH"
-            echo "version_code=$branch_code" >> "$GITHUB_OUTPUT"
-            # 7 hex chars, the same short-hash flavor GitHub itself serves
-            echo "version_name=dev-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          # [skip ci] so the bump commit doesn't retrigger this whole circus
+          git commit -m "ci: bump Android version code to $branch_code [skip ci]"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "version_code=$branch_code" >> "$GITHUB_OUTPUT"
+          # 7 hex chars, the same short-hash flavor GitHub itself serves
+          echo "version_name=dev-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
         env:
@@ -227,50 +185,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$IS_STABLE" == "true" ]]; then
-            # a stable tag is its own release, e.g. 1.0.0-rc1
-            tag="$BRANCH"
-          else
-            # dev-* is the norm for build names now. master used to hog the
-            # plain "dev" tag, but that shape doesn't start with dev- so it
-            # would read as stable under the new rules.
-            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
-          fi
+          # dev-* is the norm for build names now. master used to hog the
+          # plain "dev" tag, but that shape doesn't start with dev- so it
+          # would read as a stable tag over in tag-build.yml.
+          tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Upload Android APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_NOTES: ${{ needs.gate.outputs.stable_notes }}
         run: |
           set -euo pipefail
           apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)
-          if [[ "$IS_STABLE" == "true" ]]; then
-            title="OpenTogether $RELEASE_TAG"
-            # the gate job already read the history for us; fall back to the
-            # old stub if it somehow came up empty
-            if [[ -n "$STABLE_NOTES" ]]; then
-              notes="$STABLE_NOTES"
-            else
-              notes="Stable build of $RELEASE_TAG."
-            fi
-            # the tag already exists, don't ask gh to point it anywhere
-            gh release create "$RELEASE_TAG" --verify-tag \
-              --title "$title" \
-              --notes "$notes" 2>/dev/null || true
-            gh release edit "$RELEASE_TAG" --prerelease=false --title "$title" 2>/dev/null || true
-          else
-            title="Dev build"
-            if [[ "$BRANCH" != "master" ]]; then
-              title="Dev build (branch: $BRANCH)"
-            fi
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "$title" \
-              --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
-            # the release already exists on most runs; keep its title and
-            # prerelease status in line with the branch anyway
-            gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
+          title="Dev build"
+          if [[ "$BRANCH" != "master" ]]; then
+            title="Dev build (branch: $BRANCH)"
           fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          # the release already exists on most runs; keep its title and
+          # prerelease status in line with the branch anyway
+          gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" "$apk" --clobber; then
               exit 0
@@ -328,19 +264,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # same rule as the Android job: stable tags release under their own
-          # name, dev builds live under dev-<branch>
-          if [[ "$IS_STABLE" == "true" ]]; then
-            tag="$BRANCH"
-          else
-            tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
-          fi
+          # same rule as the Android job: dev builds live under dev-<branch>
+          tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Upload desktop builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_NOTES: ${{ needs.gate.outputs.stable_notes }}
         shell: bash
         run: |
           set -euo pipefail
@@ -349,28 +279,14 @@ jobs:
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
-          if [[ "$IS_STABLE" == "true" ]]; then
-            title="OpenTogether $RELEASE_TAG"
-            # same notes the android job got from the gate job, no racing
-            if [[ -n "$STABLE_NOTES" ]]; then
-              notes="$STABLE_NOTES"
-            else
-              notes="Stable build of $RELEASE_TAG."
-            fi
-            gh release create "$RELEASE_TAG" --verify-tag \
-              --title "$title" \
-              --notes "$notes" 2>/dev/null || true
-            gh release edit "$RELEASE_TAG" --prerelease=false --title "$title" 2>/dev/null || true
-          else
-            title="Dev build"
-            if [[ "$BRANCH" != "master" ]]; then
-              title="Dev build (branch: $BRANCH)"
-            fi
-            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "$title" \
-              --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
-            gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
+          title="Dev build"
+          if [[ "$BRANCH" != "master" ]]; then
+            title="Dev build (branch: $BRANCH)"
           fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "$title" \
+            --notes "This builds when I (RealTannerVoltage) want to or daily at 3:00 AM PST unless nothing happens" 2>/dev/null || true
+          gh release edit "$RELEASE_TAG" --prerelease=true --title "$title" 2>/dev/null || true
           for attempt in 1 2 3; do
             if gh release upload "$RELEASE_TAG" $files --clobber; then
               exit 0
