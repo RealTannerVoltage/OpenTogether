@@ -156,8 +156,10 @@ jobs:
           git commit -m "ci: bump Android version code to $branch_code [skip ci]"
           git push origin "HEAD:refs/heads/$BRANCH"
           echo "version_code=$branch_code" >> "$GITHUB_OUTPUT"
-          # 7 hex chars, the same short-hash flavor GitHub itself serves
-          echo "version_name=dev-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          # 7 hex chars, the same short-hash flavor GitHub itself serves.
+          # keyed off the commit that triggered the run so the version name
+          # matches the release tag, not the bump commit on top of it
+          echo "version_name=dev-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Decode signing keystore
         env:
@@ -185,10 +187,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # dev-* is the norm for build names now. master used to hog the
-          # plain "dev" tag, but that shape doesn't start with dev- so it
-          # would read as a stable tag over in tag-build.yml.
-          tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          # releases are named after the commit they build, dev-f2523d9
+          # style, so the download always matches what you clicked on.
+          # GITHUB_SHA is the pre-bump commit and identical in the desktop
+          # job, so both end up on the same release. plain dev-master would
+          # also read as a stable tag under tag-build.yml rules anyway.
+          tag="dev-${GITHUB_SHA:0:7}"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Upload Android APK to the release
@@ -264,8 +268,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # same rule as the Android job: dev builds live under dev-<branch>
-          tag="dev-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          # same rule as the Android job: releases ride under dev-<hash>
+          tag="dev-${GITHUB_SHA:0:7}"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Upload desktop builds to the release
