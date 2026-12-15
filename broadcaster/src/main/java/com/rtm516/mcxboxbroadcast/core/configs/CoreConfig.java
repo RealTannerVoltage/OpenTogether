@@ -1,110 +1,77 @@
 package com.rtm516.mcxboxbroadcast.core.configs;
 
 import com.rtm516.mcxboxbroadcast.core.Constants;
-import org.spongepowered.configurate.interfaces.meta.defaults.DefaultBoolean;
-import org.spongepowered.configurate.interfaces.meta.defaults.DefaultNumeric;
-import org.spongepowered.configurate.interfaces.meta.defaults.DefaultString;
-import org.spongepowered.configurate.interfaces.meta.range.NumericRange;
-import org.spongepowered.configurate.objectmapping.ConfigSerializable;
-import org.spongepowered.configurate.objectmapping.meta.Comment;
 
-@ConfigSerializable
+// OpenTable modification: upstream's version of this file is decorated with
+// configurate annotations (@ConfigSerializable, @Comment, @Default*). Those
+// annotations come from configurate, which needs java.lang.reflect.AnnotatedType,
+// a class Android has never shipped. The annotations were peeled off and the
+// schema (field names, defaults) now lives in CoreConfigImpl and ConfigLoader.
+
 public interface CoreConfig {
-    @Comment("Core session settings")
     SessionConfig session();
 
-    @Comment("Friend list sync settings")
     FriendSyncConfig friendSync();
 
-    @Comment("Notification settings (e.g., Slack/Discord webhook)")
     NotificationConfig notifications();
 
-    @Comment("Enable debug logging")
-    @ExcludePlatform(platforms = {"Extension"})
-    @DefaultBoolean(false)
     boolean debugMode();
 
-    @Comment("Suppresses \"Updated session!\" log into debug")
-    @ExcludePlatform(platforms = {"Extension"})
-    @DefaultBoolean(false)
     boolean suppressSessionUpdateMessage();
 
-    @Comment("Do not change!")
-    @SuppressWarnings("unused")
+    // Do not change!
     default int configVersion() {
         return Constants.CONFIG_VERSION;
     }
 
-    @ConfigSerializable
     interface SessionConfig {
-        @Comment("""
-            The address of the server to relay joins to
-            auto uses the address Geyser is bound to, or 127.0.0.1 for standalone""")
-        @DefaultString("auto")
+        // The address of the server to relay joins to.
+        // "auto" uses the address Geyser is bound to, or 127.0.0.1 for standalone.
         String remoteAddress();
 
-        @Comment("""
-            The port of the server to relay joins to
-            auto uses Geyser's Bedrock port, or 19132 for standalone""")
-        @DefaultString("auto")
+        // The port of the server to relay joins to.
+        // "auto" uses Geyser's Bedrock port, or 19132 for standalone.
         String remotePort();
 
-        @Comment("""
-            The amount of time in seconds to update session information
-            Warning: This can be no lower than 20 due to Xbox rate limits""")
-        @DefaultNumeric(30)
-        @NumericRange(from = 20, to = Integer.MAX_VALUE)
+        // The amount of time in seconds to update session information.
+        // Warning: This can be no lower than 20 due to Xbox rate limits.
         int updateInterval();
 
-        @Comment("Should we query the bedrock server to sync the session information")
-        @ExcludePlatform(platforms = {"Extension"})
-        @DefaultBoolean(true)
+        // Should we query the bedrock server to sync the session information.
         boolean queryServer();
 
-        @Comment("Fallback to config values if all other server query methods fail")
-        @ExcludePlatform(platforms = {"Extension"})
-        @DefaultBoolean(false)
+        // Fallback to config values if all other server query methods fail.
         boolean configFallback();
 
-        @Comment("The data to broadcast over xbox live, this is the default if querying is enabled")
-        @ExcludePlatform(platforms = {"Extension"})
+        // The data to broadcast over xbox live, this is the default if querying is enabled.
         SessionInfo sessionInfo();
 
-        @Comment("""
-            When the session fills up a new one is created and the old one is closed
-            true: Players in the old session lose the friends of friends tag, so their friends can't see the server
-            false: Players in the old session keep the friends of friends tag, but their friends get an error when trying to join""")
-        @DefaultBoolean(true)
+        // When the session fills up a new one is created and the old one is closed.
+        // true: Players in the old session lose the friends of friends tag, so their friends can't see the server.
+        // false: Players in the old session keep the friends of friends tag, but their friends get an error when trying to join.
         boolean hideOldSessions();
 
-        @Comment("""
-            Relay IPv6 candidates to the server
-            When false, IPv6 ICE candidates are stripped from relayed offers so players connect over IPv4""")
-        @DefaultBoolean(false)
+        // Relay IPv6 candidates to the server. When false, IPv6 ICE candidates are
+        // stripped from relayed offers so players connect over IPv4.
         boolean allowIpv6();
 
-        @ConfigSerializable
         interface SessionInfo {
-            @Comment("The host name to broadcast")
-            @DefaultString("Geyser Test Server")
+            // The host name to broadcast.
             String hostName();
 
-            @Comment("The world name to broadcast")
-            @DefaultString("GeyserMC Demo & Test Server")
+            // The world name to broadcast.
             String worldName();
 
-            @Comment("The game mode to broadcast (Survival, Creative, Adventure)")
+            // The game mode to broadcast (Survival, Creative, Adventure).
             default GameMode gameMode() {
                 return GameMode.Survival;
             }
             void gameMode(GameMode mode);
 
-            @Comment("The current number of players")
-            @DefaultNumeric(0)
+            // The current number of players.
             int players();
 
-            @Comment("The maximum number of players")
-            @DefaultNumeric(20)
+            // The maximum number of players.
             int maxPlayers();
 
             enum GameMode {
@@ -115,67 +82,43 @@ public interface CoreConfig {
         }
     }
 
-    @ConfigSerializable
     interface FriendSyncConfig {
-        @Comment("""
-            The amount of time in seconds to update session information
-            Warning: This can be no lower than 20 due to Xbox rate limits""")
-        @DefaultNumeric(60)
-        @NumericRange(from = 20, to = Integer.MAX_VALUE)
+        // The amount of time in seconds between friend sync runs.
         int updateInterval();
 
-        @Comment("Should we automatically accept friend requests")
-        @DefaultBoolean(true)
+        // Should we automatically accept friend requests.
         boolean autoFriend();
 
-        @Comment("Should we automatically send an invite when a friend is added")
-        @DefaultBoolean(true)
+        // Should we automatically send an invite when a friend is added.
         boolean initialInvite();
 
-        @Comment("Friend expiry settings")
+        // Friend expiry settings.
         ExpiryConfig expiry();
 
-        @ConfigSerializable
         interface ExpiryConfig {
-            @Comment("Should we unfriend people that haven't joined the server in a while")
-            @DefaultBoolean(true)
+            // Should we unfriend people that haven't joined the server in a while.
             boolean enabled();
 
-            @Comment("The amount of time in days before a friend is considered expired")
-            @DefaultNumeric(15)
-            @NumericRange(from = 1, to = Integer.MAX_VALUE)
+            // The amount of time in days before a friend is considered expired.
             int days();
 
-            @Comment("How often to check in seconds for expired friends")
-            @DefaultNumeric(1800)
-            @NumericRange(from = 1, to = Integer.MAX_VALUE)
+            // How often to check in seconds for expired friends.
             int check();
         }
     }
 
-    @ConfigSerializable
     interface NotificationConfig {
-        @Comment("Should we send a message to a slack webhook when the session expires or we can't add someone due to restrictions")
-        @DefaultBoolean(false)
+        // Should we send a message to a slack webhook when the session expires or we can't add someone due to restrictions.
         boolean enabled();
 
-        @Comment("""
-            The webhook url to send the message to
-            If you are using discord add "/slack" to the end of the webhook url""")
-        @DefaultString("")
+        // The webhook url to send the message to.
+        // If you are using discord add "/slack" to the end of the webhook url.
         String webhookUrl();
 
-        @Comment("The message to send when the session is expired and needs to be updated")
-        @DefaultString("""
-            <!here> Xbox Session expired, sign in again to update it.
-            
-            Use the following link to sign in: %s
-            Enter the code: %s""")
+        // The message to send when the session is expired and needs to be updated.
         String sessionExpiredMessage();
 
-        @Comment("The message to send when a friend has restrictions in place that prevent them from being friends with our account")
-        @DefaultString("""
-            %s (%s) has restrictions in place that prevent them from being friends with our account.""")
+        // The message to send when a friend has restrictions in place that prevent them from being friends with our account.
         String friendRestrictionMessage();
     }
 }

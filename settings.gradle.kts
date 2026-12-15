@@ -11,7 +11,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Upstream MCXboxBroadcast dependencies (bedrock-codec, nethernet, configurate fork)
+        // Upstream MCXboxBroadcast dependencies (bedrock-codec, nethernet)
         maven("https://repo.opencollab.dev/maven-releases/")
         maven("https://repo.opencollab.dev/maven-snapshots/")
         maven("https://s01.oss.sonatype.org/content/repositories/snapshots/")
