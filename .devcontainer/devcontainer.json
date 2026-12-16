@@ -1,6 +1,8 @@
 {
   "name": "OpenTogether",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
       "version": "17",
@@ -20,6 +22,5 @@
       "onAutoForward": "openBrowser"
     }
   },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y fakeroot rpm zstd libarchive-tools gh",
   "remoteUser": "vscode"
 }
