@@ -17,6 +17,12 @@ data class AppSettings(
      * and that is already plenty of bite.
      */
     val experiments: Boolean = false,
+    /**
+     * Whether the first-run welcome tour has been sat through (or skipped,
+     * which is the same thing as far as the app cares). False turns the
+     * whole app into the OOBE screen until the tour is done once.
+     */
+    val oobeDone: Boolean = false,
 ) {
     companion object {
         const val SYSTEM = "system"

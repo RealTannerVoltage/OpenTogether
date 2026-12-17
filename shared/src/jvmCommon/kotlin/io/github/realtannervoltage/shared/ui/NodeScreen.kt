@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.PersonAddAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
@@ -142,6 +143,13 @@ fun NodeScreen(
     appVersion: String? = null,
     topBarModifier: Modifier = Modifier,
 ) {
+    // first launch? the welcome tour is the whole app until it's done
+    val appSettings by AppPreferences.settings.collectAsState()
+    if (!appSettings.oobeDone) {
+        OobeScreen(baseDir = baseDir)
+        return
+    }
+
     val saved = remember { loadNodeSettings(baseDir) }
 
     var remoteAddress by remember { mutableStateOf(saved.remoteAddress) }
@@ -849,6 +857,14 @@ private fun SettingsTab(baseDir: File) {
                             },
                         )
                     }
+                }
+                HorizontalDivider()
+                OutlinedButton(
+                    onClick = { AppPreferences.update(baseDir) { it.copy(oobeDone = false) } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Replay the welcome tour")
                 }
             }
         }
