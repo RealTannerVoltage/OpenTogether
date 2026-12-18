@@ -290,10 +290,12 @@ jobs:
           #   OpenTogether-<tag>-amd64-linux.tar.gz, OpenTogether-<tag>-amd64.msi, ...
           # windows artifacts know what OS they're for, everything else
           # gets the -linux suffix spelled out
-          # stage inside the workspace, not $RUNNER_TEMP: on Windows the
-          # temp path comes back as D:\a\_temp and appending /artifacts
-          # gives Git Bash a mixed-separator path it can't write to
-          staging="$GITHUB_WORKSPACE/.release-staging"
+          # stage in a workspace-relative dir, not an absolute path:
+          # on Windows both $RUNNER_TEMP and $GITHUB_WORKSPACE come back
+          # as D:\a\... and appending /something gives Git Bash a
+          # mixed-separator path it can't write to. a bare relative path
+          # sidesteps the whole problem.
+          staging=".release-staging"
           mkdir -p "$staging"
           for f in $files; do
             base=$(basename "$f")
