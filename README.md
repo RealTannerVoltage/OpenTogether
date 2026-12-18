@@ -73,7 +73,6 @@ Shoutout to the whole (tiny) crew behind this thing:
 - [RealTannerVoltage](https://github.com/RealTannerVoltage): the human who made this happen
 - [mistral-vibe](https://github.com/apps/mistral-vibe): the AI pair programmer who typed a suspicious amount of the code
 - [github-actions[bot]](https://github.com/RealTannerVoltage/OpenTogether/actions): builds it every single day without ever complaining
-- Blacksmith: Was going to be bossed around by actions but is not able to work on personal accounts
 - *Contributed to OpenTogether? Add yourself above this line, but below everyone else\*. Didn't do so? Me or another person/AI might!*
 
 ## License
