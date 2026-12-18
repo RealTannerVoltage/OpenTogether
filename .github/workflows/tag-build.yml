@@ -335,7 +335,13 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.msi' -o -name '*.exe' \))
+            # main/app is the jpackage app image, and its bundled Java runtime
+            # is full of *.exe (java.exe, javaw.exe, ...). every *.exe maps to
+            # the same staging name, so a runtime exe won the name first and
+            # the real installer's cp died with "Permission denied" (runtime
+            # files come out of the JDK read-only). the installers live in
+            # main/exe and main/msi, never under app, so skip that directory.
+            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.msi' -o -name '*.exe' \) -not -path '*/app/*')
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
