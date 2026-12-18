@@ -100,7 +100,7 @@ fun AboutScreen(
                 Text(
                     "OpenTogether turns this device into an MCXboxBroadcast node: it publishes an Xbox Live " +
                         "session so your Bedrock server shows up in friends' lists, and relays joins straight " +
-                        "to the server. Free, ad-free, and it runs on the phone already in your pocket.",
+                        "to the server. Free, ad-free, and it runs on the phone already in your pocket or the computer on your desk.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
