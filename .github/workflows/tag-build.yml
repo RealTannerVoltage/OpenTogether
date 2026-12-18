@@ -338,7 +338,7 @@ jobs:
           set -euo pipefail
           APP_IMAGE="$PWD/desktopApp/build/compose/binaries/main/app"
           mkdir -p nsis-output
-          "/c/Program Files (x86)/NSIS/makensis.exe" \
+          MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/NSIS/makensis.exe" \
             /DAPP_IMAGE_DIR="$APP_IMAGE" \
             /DOUTDIR="$PWD/nsis-output" \
             packaging/nsis/OpenTogether.nsi
