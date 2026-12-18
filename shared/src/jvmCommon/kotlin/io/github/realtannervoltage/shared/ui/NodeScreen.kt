@@ -77,6 +77,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -663,6 +664,19 @@ private fun StatusCard(
         is NodeEngine.Status.Idle -> MaterialTheme.colorScheme.outline
     }
 
+    // Rotate the loading message every few seconds while starting, so
+    // the wait doesn't feel like a freeze. The funny ones are rare by
+    // design, see LoadingMessages.
+    var loadingMessage by remember { mutableStateOf(LoadingMessages.next()) }
+    LaunchedEffect(status is NodeEngine.Status.Starting) {
+        if (status is NodeEngine.Status.Starting) {
+            while (true) {
+                kotlinx.coroutines.delay(3000)
+                loadingMessage = LoadingMessages.next()
+            }
+        }
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = container),
@@ -679,7 +693,7 @@ private fun StatusCard(
                 StatusDot(dot, pulse = status is NodeEngine.Status.Running || status is NodeEngine.Status.Starting)
                 val headline = when (status) {
                     is NodeEngine.Status.Idle -> "Not broadcasting"
-                    is NodeEngine.Status.Starting -> "Starting..."
+                    is NodeEngine.Status.Starting -> loadingMessage
                     is NodeEngine.Status.Running -> "On air"
                     is NodeEngine.Status.Failed -> "Something broke"
                 }
