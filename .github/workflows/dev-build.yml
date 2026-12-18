@@ -278,9 +278,15 @@ jobs:
           APP_VERSION=$(sed -nE 's/.*desktopPackageVersion = "([^"]+)".*/\1/p' desktopApp/build.gradle.kts)
           mkdir -p nsis-output
           OUTDIR="$(cygpath -w "$PWD/nsis-output")"
+          python -m pip install pillow
+          python packaging/nsis/make_icons.py --out "$PWD/nsis-output/icons"
+          PROGRAM_ICON="$(cygpath -w "$PWD/nsis-output/icons/icon.ico")"
+          INSTALLER_ICON="$(cygpath -w "$PWD/nsis-output/icons/installer-icon.ico")"
           MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/NSIS/makensis.exe" \
             /DAPP_IMAGE_DIR="$APP_IMAGE" \
             /DAPP_VERSION="$APP_VERSION" \
+            /DPROGRAM_ICON="$PROGRAM_ICON" \
+            /DINSTALLER_ICON="$INSTALLER_ICON" \
             /DOUTDIR="$OUTDIR" \
             packaging/nsis/OpenTogether.nsi
 

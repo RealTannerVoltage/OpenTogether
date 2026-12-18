@@ -1,5 +1,7 @@
 ; OpenTogether NSIS installer script
 ; Expects the jpackage app image at ${APP_IMAGE_DIR} and output dir at ${OUTDIR}
+; Icons are generated from the Android launcher icon by make_icons.py;
+; override them with /DPROGRAM_ICON=... and /DINSTALLER_ICON=...
 ; Compile with: makensis /DAPP_IMAGE_DIR="path\to\app" /OUTDIR="path\to\out" OpenTogether.nsi
 
 !ifndef OUTDIR
