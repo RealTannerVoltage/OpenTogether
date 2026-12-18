@@ -8,6 +8,7 @@ You know [BedrockTogether](https://bedrocktogether.net/)? It's like that, but be
 - **LAN broadcast too:** devices on the same network see the server in their Friends list without any Xbox account in the loop. Joins get relayed to the real server. It shows up under the server's own name, with the signed-in account's gamertag as the host once you've signed in (the server IP is the stand-in host before that)
 - **Device-code sign-in:** no password ever typed on the device; open a URL, punch in a code, you're in
 - **Material You UI (on Android):** wallpaper colors, big buttons, segmented game mode picker. It looks like Google made it, because one of them did. Desktop gets the same screen with a sensible palette
+- **A welcome tour that doesn't overstay its visit:** first launch walks you through the three steps this app actually has, hands you a theme picker, then gets out of the way. Replayable from Settings if you miss it
 - **Signed release APKs:** the CI build spits out a release-signed APK
 - **$0, forever:** free and open source under GPL-3.0. Every line of it
 
