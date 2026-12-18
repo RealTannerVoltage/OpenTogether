@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,113 +89,121 @@ fun OobeScreen(baseDir: File) {
         val compact = maxWidth < oobeScrollBreakpoint
         val outerPadding = if (compact) 16.dp else 24.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .safeDrawingPadding()
-                .padding(horizontal = outerPadding),
+        // A plain Box background paints the right pixels but hands no color
+        // to the text, and Material3 text defaults to black when nobody
+        // provides a content color. Surface does both, like the Scaffold
+        // the main screen lives in.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
         ) {
-            // dots dead center, skip tucked in the corner, no argument
-            // between them because they never touch
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = outerPadding),
             ) {
-                PageDots(
-                    count = pages.size,
-                    active = page.ordinal,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                if (!last) {
-                    TextButton(
-                        onClick = { finish() },
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    ) {
-                        Text("Skip")
-                    }
-                }
-            }
-
-            Crossfade(
-                targetState = page,
-                animationSpec = tween(250),
-                modifier = Modifier.weight(1f),
-            ) { current ->
-                // weighted spacers instead of Arrangement.Center: a centered
-                // arrangement inside a scrollable column clips the top once
-                // the content outgrows a short window, spacers don't
-                Column(
+                // dots dead center, skip tucked in the corner, no argument
+                // between them because they never touch
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .fillMaxWidth()
+                        .height(56.dp),
                 ) {
-                    Spacer(modifier = Modifier.weight(1f))
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = oobeContentWidth)
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        when (current) {
-                            OobePage.Welcome -> WelcomePage()
-                            OobePage.Tour -> TourPage()
-                            OobePage.Look -> LookPage(baseDir)
-                            OobePage.Ready -> ReadyPage()
+                    PageDots(
+                        count = pages.size,
+                        active = page.ordinal,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                    if (!last) {
+                        TextButton(
+                            onClick = { finish() },
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        ) {
+                            Text("Skip")
                         }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                 }
-            }
 
-            Row(
-                modifier = Modifier
-                    .widthIn(max = oobeContentWidth)
-                    .fillMaxWidth()
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = if (compact) 12.dp else 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (page != OobePage.Welcome) {
-                    OutlinedButton(
-                        onClick = { page = pages[page.ordinal - 1] },
+                Crossfade(
+                    targetState = page,
+                    animationSpec = tween(250),
+                    modifier = Modifier.weight(1f),
+                ) { current ->
+                    // weighted spacers instead of Arrangement.Center: a centered
+                    // arrangement inside a scrollable column clips the top once
+                    // the content outgrows a short window, spacers don't
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = oobeContentWidth)
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            when (current) {
+                                OobePage.Welcome -> WelcomePage()
+                                OobePage.Tour -> TourPage()
+                                OobePage.Look -> LookPage(baseDir)
+                                OobePage.Ready -> ReadyPage()
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = oobeContentWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(bottom = if (compact) 12.dp else 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (page != OobePage.Welcome) {
+                        OutlinedButton(
+                            onClick = { page = pages[page.ordinal - 1] },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                        ) {
+                            Text("Back")
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            if (last) {
+                                finish()
+                            } else {
+                                page = pages[page.ordinal + 1]
+                            }
+                        },
                         shape = MaterialTheme.shapes.large,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
                     ) {
-                        Text("Back")
+                        Text(
+                            when (page) {
+                                OobePage.Welcome -> "Get started"
+                                OobePage.Ready -> "Take me in"
+                                else -> "Next"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
-                }
-                Button(
-                    onClick = {
-                        if (last) {
-                            finish()
-                        } else {
-                            page = pages[page.ordinal + 1]
-                        }
-                    },
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp),
-                ) {
-                    Text(
-                        when (page) {
-                            OobePage.Welcome -> "Get started"
-                            OobePage.Ready -> "Take me in"
-                            else -> "Next"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
                 }
             }
         }
