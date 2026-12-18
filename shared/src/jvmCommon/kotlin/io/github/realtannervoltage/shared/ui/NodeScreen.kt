@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.PersonAddAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
@@ -76,6 +77,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,21 +144,56 @@ fun NodeScreen(
     appVersion: String? = null,
     topBarModifier: Modifier = Modifier,
 ) {
+    // first launch? the welcome tour is the whole app until it's done
+    val appSettings by AppPreferences.settings.collectAsState()
+    if (!appSettings.oobeDone) {
+        OobeScreen(baseDir = baseDir)
+        return
+    }
+
     val saved = remember { loadNodeSettings(baseDir) }
+
+    // Broadcast name comes from the signed-in gamertag, or a classic
+    // Minecraft fallback when there's no account yet. World name mirrors
+    // the server address and port, because that's what friends see.
+    val fallbackNames = listOf("Steve", "Alex", "Herobrine")
+    val activeAccount = remember { Accounts.active(baseDir) }
+    val gamertag = activeAccount?.let { Accounts.gamertagOf(baseDir, it) }
+    val defaultHostName = gamertag ?: fallbackNames.random()
 
     var remoteAddress by remember { mutableStateOf(saved.remoteAddress) }
     var remotePort by remember { mutableStateOf(saved.remotePort.toString()) }
-    var hostName by remember { mutableStateOf(saved.hostName) }
-    var worldName by remember { mutableStateOf(saved.worldName) }
+    var hostName by remember { mutableStateOf(defaultHostName) }
+    var worldName by remember {
+        mutableStateOf(
+            if (saved.remoteAddress.isNotBlank()) "${saved.remoteAddress}:${saved.remotePort}" else ""
+        )
+    }
     var gameMode by remember { mutableStateOf(saved.gameMode) }
     var maxPlayers by remember { mutableStateOf(saved.maxPlayers.toString()) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showLog by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(NodeTab.Home) }
 
+    // Keep the world name in sync with the server address and port.
+    LaunchedEffect(remoteAddress, remotePort) {
+        val addr = remoteAddress.trim()
+        val port = remotePort.trim()
+        worldName = if (addr.isNotBlank() && port.isNotBlank()) "$addr:$port" else ""
+    }
+
     val status by NodeEngine.status.collectAsState()
     val deviceCode by NodeEngine.deviceCode.collectAsState()
     val log by NodeEngine.log.collectAsState()
+
+    // If the broadcast signs in and reveals a gamertag, use it as the
+    // broadcast name instead of the fallback.
+    LaunchedEffect(status) {
+        val gt = (status as? NodeEngine.Status.Running)?.gamertag
+        if (!gt.isNullOrBlank()) {
+            hostName = gt
+        }
+    }
 
     val running = status is NodeEngine.Status.Running || status is NodeEngine.Status.Starting
 
@@ -215,16 +252,18 @@ fun NodeScreen(
             ) {
                 OutlinedTextField(
                     value = hostName,
-                    onValueChange = { hostName = it },
+                    onValueChange = {},
                     label = { Text("Broadcast name") },
                     singleLine = true,
+                    enabled = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = worldName,
-                    onValueChange = { worldName = it },
+                    onValueChange = {},
                     label = { Text("World name") },
                     singleLine = true,
+                    enabled = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -655,6 +694,19 @@ private fun StatusCard(
         is NodeEngine.Status.Idle -> MaterialTheme.colorScheme.outline
     }
 
+    // Rotate the loading message every few seconds while starting, so
+    // the wait doesn't feel like a freeze. The funny ones are rare by
+    // design, see LoadingMessages.
+    var loadingMessage by remember { mutableStateOf(LoadingMessages.next()) }
+    LaunchedEffect(status is NodeEngine.Status.Starting) {
+        if (status is NodeEngine.Status.Starting) {
+            while (true) {
+                kotlinx.coroutines.delay(3000)
+                loadingMessage = LoadingMessages.next()
+            }
+        }
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = container),
@@ -662,7 +714,7 @@ private fun StatusCard(
         Column(
             modifier = Modifier.padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -671,7 +723,7 @@ private fun StatusCard(
                 StatusDot(dot, pulse = status is NodeEngine.Status.Running || status is NodeEngine.Status.Starting)
                 val headline = when (status) {
                     is NodeEngine.Status.Idle -> "Not broadcasting"
-                    is NodeEngine.Status.Starting -> "Starting..."
+                    is NodeEngine.Status.Starting -> loadingMessage
                     is NodeEngine.Status.Running -> "On air"
                     is NodeEngine.Status.Failed -> "Something broke"
                 }
@@ -691,7 +743,7 @@ private fun StatusCard(
             Text(
                 description,
                 style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 color = onContainer,
             )
         }
@@ -849,6 +901,14 @@ private fun SettingsTab(baseDir: File) {
                             },
                         )
                     }
+                }
+                HorizontalDivider()
+                OutlinedButton(
+                    onClick = { AppPreferences.update(baseDir) { it.copy(oobeDone = false) } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Replay the welcome tour")
                 }
             }
         }

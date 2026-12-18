@@ -50,8 +50,7 @@ object Credits {
 
     /** Shown when the network is down and the cache is empty. */
     private val hardcodedDefaults = listOf(
-        Credit("RealTannerVoltage", "https://github.com/RealTannerVoltage"),
-        Credit("Mistral Vibe", "https://github.com/apps/mistral-vibe"),
+        Credit("All the contributors", "https://github.com/RealTannerVoltage/OpenTogether/graphs/contributors"),
     )
 
     /**
