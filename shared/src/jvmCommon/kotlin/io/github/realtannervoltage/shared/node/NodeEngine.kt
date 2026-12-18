@@ -165,15 +165,23 @@ object NodeEngine {
             }
 
             sessionManager = manager
-            // The device-code dance is done and the tokens are in the working
-            // cache, so park them into the active profile before anything
-            // else gets a chance to mangle them.
-            Accounts.saveSignedIn(baseDir)
             val gamertag = try {
                 manager.getGamertag()
             } catch (t: Throwable) {
                 null
             }
+            // If the user signed in without a saved account, create one
+            // from the gamertag so the tokens have somewhere to live.
+            if (Accounts.active(baseDir) == null && !gamertag.isNullOrBlank()) {
+                if (!Accounts.add(baseDir, gamertag)) {
+                    // Name already taken, just activate the existing one.
+                    Accounts.setActive(baseDir, Accounts.sanitize(gamertag))
+                }
+            }
+            // The device-code dance is done and the tokens are in the working
+            // cache, so park them into the active profile before anything
+            // else gets a chance to mangle them.
+            Accounts.saveSignedIn(baseDir)
             _status.value = Status.Running(gamertag)
 
             val interval = config.session().updateInterval().toLong()
