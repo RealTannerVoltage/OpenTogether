@@ -5,11 +5,21 @@
 !ifndef OUTDIR
   !define OUTDIR "."
 !endif
+!ifndef APP_VERSION
+  !define APP_VERSION "1.0.0"
+!endif
 
 !define APP_NAME "OpenTogether"
-!define APP_VERSION "1.0.0"
 !define APP_PUBLISHER "OpenTogether"
 !define APP_EXE "bin\OpenTogether.exe"
+
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "FileDescription" "${APP_NAME} Setup"
+VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
+VIAddVersionKey "LegalCopyright" "GPL-3.0"
+VIAddVersionKey "FileVersion" "${APP_VERSION}.0"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 
 Name "${APP_NAME}"
 OutFile "${OUTDIR}\OpenTogether-setup.exe"

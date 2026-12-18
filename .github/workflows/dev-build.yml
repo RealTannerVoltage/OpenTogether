@@ -275,10 +275,12 @@ jobs:
         run: |
           set -euo pipefail
           APP_IMAGE="$(cygpath -w "$PWD/desktopApp/build/compose/binaries/main/app")"
+          APP_VERSION=$(sed -nE 's/.*desktopPackageVersion = "([^"]+)".*/\1/p' desktopApp/build.gradle.kts)
           mkdir -p nsis-output
           OUTDIR="$(cygpath -w "$PWD/nsis-output")"
           MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/NSIS/makensis.exe" \
             /DAPP_IMAGE_DIR="$APP_IMAGE" \
+            /DAPP_VERSION="$APP_VERSION" \
             /DOUTDIR="$OUTDIR" \
             packaging/nsis/OpenTogether.nsi
 
