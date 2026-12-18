@@ -5,8 +5,8 @@ name: Tag build
 #   git push origin v1.0.0
 # and a stable release falls out the other end, titled after the tag
 # itself: v1.2.0-rc1 reads "v1.2.0 Release Candidate 1". prerelease
-# suffixes (rc/beta/alpha/preview/snapshot + number) get spelled out and
-# leftover dashes become spaces.
+# suffixes (rc/beta/alpha/preview/snapshot + number, hotfix) get spelled
+# out and leftover dashes become spaces.
 # once the build commits its version bump and fresh credits onto the tag,
 # master gets dragged up to the tag too, so it never misses the bump.
 #
@@ -96,6 +96,7 @@ jobs:
           # the tag IS the title, no annotation needed. prerelease
           # suffixes get spoken like a human and dashes become spaces,
           # so v1.2.0-rc1-fix2 reads "v1.2.0 Release Candidate 1 fix2"
+          # and v1.2.0-hotfix reads "v1.2.0 Hotfix"
           # instead of looking like a command line flag
           title=$(printf '%s' "$TAG" | sed -E \
             -e 's/-?rc([0-9]+)/ Release Candidate \1/Ig' \
@@ -103,6 +104,7 @@ jobs:
             -e 's/-?alpha([0-9]+)/ Alpha \1/Ig' \
             -e 's/-?preview([0-9]+)/ Preview \1/Ig' \
             -e 's/-?snapshot([0-9]+)/ Snapshot \1/Ig' \
+            -e 's/-?hotfix/ Hotfix/Ig' \
             -e 's/-/ /g')
           echo "title=$title" >> "$GITHUB_OUTPUT"
 
