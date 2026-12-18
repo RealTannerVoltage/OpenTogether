@@ -1,7 +1,7 @@
 ; OpenTogether NSIS installer script
 ; Expects the jpackage app image at ${APP_IMAGE_DIR} and output dir at ${OUTDIR}
 ; Icons are generated from the Android launcher icon by make_icons.py;
-; override them with /DPROGRAM_ICON=... and /DINSTALLER_ICON=...
+; override them with /DPROGRAM_ICON=..., /DINSTALLER_ICON=..., /DUNINSTALL_ICON=...
 ; Compile with: makensis /DAPP_IMAGE_DIR="path\to\app" /OUTDIR="path\to\out" OpenTogether.nsi
 
 !ifndef OUTDIR
@@ -15,6 +15,9 @@
 !endif
 !ifndef INSTALLER_ICON
   !define INSTALLER_ICON "packaging/nsis/installer-icon.ico"
+!endif
+!ifndef UNINSTALL_ICON
+  !define UNINSTALL_ICON "packaging/nsis/uninstall-icon.ico"
 !endif
 
 !define APP_NAME "OpenTogether"
@@ -31,6 +34,7 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 
 Name "${APP_NAME}"
 OutFile "${OUTDIR}\OpenTogether-Installer.exe"
+UninstallIcon "${UNINSTALL_ICON}"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel admin
@@ -52,11 +56,12 @@ RequestExecutionLevel admin
 Section "Install"
   SetOutPath $INSTDIR
 
-  ; Copy the entire app image
-  File /r "${APP_IMAGE_DIR}\*.*"
+  ; Copy the entire app image, every last file
+  File /r "${APP_IMAGE_DIR}\*"
 
-  ; Copy the program icon next to the app for shortcuts and add/remove programs
+  ; Copy the icons next to the app for shortcuts and add/remove programs
   File "${PROGRAM_ICON}"
+  File "${UNINSTALL_ICON}"
 
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -85,7 +90,7 @@ Section "Install"
   ; Shortcuts
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\icon.ico"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe" "" "$INSTDIR\uninstall-icon.ico"
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\icon.ico"
 SectionEnd
 
