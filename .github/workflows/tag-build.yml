@@ -336,11 +336,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_IMAGE="$PWD/desktopApp/build/compose/binaries/main/app"
+          APP_IMAGE="$(cygpath -w "$PWD/desktopApp/build/compose/binaries/main/app")"
           mkdir -p nsis-output
+          OUTDIR="$(cygpath -w "$PWD/nsis-output")"
           MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/NSIS/makensis.exe" \
             /DAPP_IMAGE_DIR="$APP_IMAGE" \
-            /DOUTDIR="$PWD/nsis-output" \
+            /DOUTDIR="$OUTDIR" \
             packaging/nsis/OpenTogether.nsi
 
       - name: Upload desktop builds to the release
