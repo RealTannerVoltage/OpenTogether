@@ -245,7 +245,7 @@ private fun WelcomePage() {
         textAlign = TextAlign.Center,
     )
     Text(
-        "Your phone is the server now.",
+        "Your ${deviceType()} is the server now.",
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
