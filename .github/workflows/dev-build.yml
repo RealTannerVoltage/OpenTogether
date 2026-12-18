@@ -251,6 +251,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        run: choco install nsis -y
+
       - name: Install Linux packaging dependencies
         if: runner.os == 'Linux'
         run: |
@@ -264,6 +268,18 @@ jobs:
       - name: Build desktop installers
         shell: bash
         run: ./gradlew :desktopApp:packageDistributionForCurrentOS
+
+      - name: Build NSIS installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_IMAGE="$PWD/desktopApp/build/compose/binaries/main/app"
+          mkdir -p nsis-output
+          "/c/Program Files (x86)/NSIS/makensis.exe" \
+            /DAPP_IMAGE_DIR="$APP_IMAGE" \
+            /DOUTDIR="$PWD/nsis-output" \
+            packaging/nsis/OpenTogether.nsi
 
       - name: Pick the release tag for this ref
         shell: bash
@@ -280,18 +296,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            # main/app is the jpackage app image, and its bundled Java runtime
-            # is full of *.exe (java.exe, javaw.exe, ...). every *.exe maps to
-            # the same staging name, so a runtime exe won the name first and
-            # the real installer's cp died with "Permission denied" (runtime
-            # files come out of the JDK read-only). the installers live in
-            # main/exe and main/msi, never under app, so skip that directory.
-            files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.msi' -o -name '*.exe' \) -not -path '*/app/*')
+            files=$(find nsis-output -type f -name '*.exe')
           else
             files=$(find desktopApp/build/compose/binaries/main -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.pkg.tar.zst' \))
           fi
           # artifacts wear the tag on their sleeve:
-          #   OpenTogether-<tag>-amd64-linux.tar.gz, OpenTogether-<tag>-amd64.msi, ...
+          #   OpenTogether-<tag>-amd64-linux.tar.gz, OpenTogether-<tag>-amd64.exe, ...
           # windows artifacts know what OS they're for, everything else
           # gets the -linux suffix spelled out
           # stage in a workspace-relative dir, not an absolute path:
@@ -309,8 +319,8 @@ jobs:
               *)             ext="${base##*.}" ;;
             esac
             case "$ext" in
-              msi|exe) name="OpenTogether-${RELEASE_TAG}-amd64.$ext" ;;
-              *)       name="OpenTogether-${RELEASE_TAG}-amd64-linux.$ext" ;;
+              exe) name="OpenTogether-${RELEASE_TAG}-amd64.$ext" ;;
+              *)   name="OpenTogether-${RELEASE_TAG}-amd64-linux.$ext" ;;
             esac
             cp "$f" "$staging/$name"
           done

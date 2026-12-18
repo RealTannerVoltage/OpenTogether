@@ -23,7 +23,7 @@ compose.desktop {
         mainClass = "io.github.realtannervoltage.desktop.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+            targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "OpenTogether"
             packageVersion = desktopPackageVersion
             description = "OpenTogether desktop broadcaster"
