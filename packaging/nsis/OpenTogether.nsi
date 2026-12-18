@@ -8,6 +8,12 @@
 !ifndef APP_VERSION
   !define APP_VERSION "1.0.0"
 !endif
+!ifndef PROGRAM_ICON
+  !define PROGRAM_ICON "packaging/nsis/icon.ico"
+!endif
+!ifndef INSTALLER_ICON
+  !define INSTALLER_ICON "packaging/nsis/installer-icon.ico"
+!endif
 
 !define APP_NAME "OpenTogether"
 !define APP_PUBLISHER "OpenTogether"
@@ -22,7 +28,7 @@ VIAddVersionKey "FileVersion" "${APP_VERSION}.0"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 
 Name "${APP_NAME}"
-OutFile "${OUTDIR}\OpenTogether-setup.exe"
+OutFile "${OUTDIR}\OpenTogether-Installer.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel admin
@@ -31,6 +37,8 @@ RequestExecutionLevel admin
 !include "MUI2.nsh"
 
 !define MUI_ABORTWARNING
+!define MUI_ICON "${INSTALLER_ICON}"
+!define MUI_UNICON "${INSTALLER_ICON}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -45,6 +53,9 @@ Section "Install"
   ; Copy the entire app image
   File /r "${APP_IMAGE_DIR}\*.*"
 
+  ; Copy the program icon next to the app for shortcuts and add/remove programs
+  File "${PROGRAM_ICON}"
+
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -58,6 +69,8 @@ Section "Install"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" \
     "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" \
+    "DisplayIcon" "$INSTDIR\icon.ico"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" \
     "UninstallString" "$INSTDIR\Uninstall.exe"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}" \
     "NoModify" 1
@@ -69,9 +82,9 @@ Section "Install"
 
   ; Shortcuts
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\icon.ico"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\icon.ico"
 SectionEnd
 
 Section "Uninstall"

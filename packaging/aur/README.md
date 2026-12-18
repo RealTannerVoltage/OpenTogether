@@ -32,7 +32,7 @@ contents, run `makepkg -si` inside it. `opentogether` conflicts with
 ## Release flow
 
 Release assets wear the tag on their sleeve: `OpenTogether-<tag>.apk`,
-`OpenTogether-<tag>-amd64.exe` for Windows (NSIS installer), and
+`OpenTogether-<tag>-Installer.exe` for Windows (NSIS installer), and
 `OpenTogether-<tag>-amd64-linux.<ext>` for everything else (`.deb`,
 `.rpm`, `.pkg.tar.zst`, `.AppImage`, `.tar.gz`). The daily build workflow
 publishes dev releases tagged `dev-<shortsha>`. Uploading to an existing
