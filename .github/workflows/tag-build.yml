@@ -336,7 +336,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_IMAGE="$(cygpath -w "$PWD/desktopApp/build/compose/binaries/main/app")"
+          APP_IMAGE="$(cygpath -w "$PWD/desktopApp/build/compose/binaries/main/app/OpenTogether")"
           APP_VERSION=$(sed -nE 's/.*desktopPackageVersion = "([^"]+)".*/\1/p' desktopApp/build.gradle.kts)
           mkdir -p nsis-output
           OUTDIR="$(cygpath -w "$PWD/nsis-output")"
