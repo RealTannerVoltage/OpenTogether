@@ -28,6 +28,11 @@ compose.desktop {
             packageVersion = desktopPackageVersion
             description = "OpenTogether desktop broadcaster"
             vendor = "OpenTogether"
+
+            windows {
+                shortcut = true
+                upgradeUuid = "f68d6eb3-243a-4bca-9197-505653f5f2ff"
+            }
         }
     }
 }
