@@ -22,6 +22,14 @@ This project is GPL-3.0 licensed; the `broadcaster` module contains MCXboxBroadc
 
 Do not add Expo or React Native code back into this repository.
 
+## Dev builds are manual only
+
+The dev build workflow (`.github/workflows/dev-build.yml`) only runs when someone explicitly triggers it. Never trigger builds on your own:
+
+- Do not attempt to run dev builds or tag builds without asking the user first.
+- If you are unable to ask, do not run the build.
+- If you are unable to run the build, tell the user that you literally can't.
+
 ## Casualness policy (for AI contributors)
 
 This project is a casual project, and AI contributors ("clankers") are expected to keep it that way:
