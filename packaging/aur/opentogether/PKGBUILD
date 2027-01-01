@@ -1,6 +1,6 @@
 # Maintainer: Tanner Voltage <tannervoltage@aol.com>
 pkgname=opentogether
-pkgver=1.0.0
+pkgver=27.1
 pkgrel=1
 pkgdesc='Kotlin Multiplatform Compose client for configuring and controlling a headless MCXboxBroadcast standalone host'
 arch=('x86_64')
@@ -9,21 +9,21 @@ license=('MIT')
 depends=('gtk3' 'libxtst' 'fontconfig')
 makedepends=('jdk17-openjdk')
 conflicts=('opentogether-bin')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/RealTannerVoltage/OpenTogether/archive/refs/tags/desktop-v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/RealTannerVoltage/OpenTogether/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 prepare() {
   # Verify the icon asset needed by package() is present
-  test -f "$srcdir/OpenTogether-desktop-v$pkgver/assets/icon.png"
+  test -f "$srcdir/OpenTogether-$pkgver/assets/icon.png"
 }
 
 build() {
-  cd "$srcdir/OpenTogether-desktop-v$pkgver"
+  cd "$srcdir/OpenTogether-$pkgver"
   ./gradlew :desktopApp:createDistributable --no-daemon
 }
 
 package() {
-  cd "$srcdir/OpenTogether-desktop-v$pkgver"
+  cd "$srcdir/OpenTogether-$pkgver"
 
   install -d "$pkgdir/opt"
   cp -r "desktopApp/build/compose/binaries/main/app/OpenTogether" "$pkgdir/opt/opentogether"

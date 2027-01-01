@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val desktopPackageVersion = "1.0.0"
+val desktopPackageVersion = "27.1"
 val desktopPackageRelease = "1"
 
 dependencies {

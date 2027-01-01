@@ -17,7 +17,7 @@ android {
         versionName = if (rootProject.hasProperty("androidVersionName")) {
             rootProject.property("androidVersionName").toString()
         } else {
-            "1.0.0"
+            "27.1"
         }
     }
 
