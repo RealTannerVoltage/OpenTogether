@@ -26,6 +26,8 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "OpenTogether"
             packageVersion = desktopPackageVersion
+            windows.exePackageVersion = "$desktopPackageVersion.0"
+            windows.msiPackageVersion = "$desktopPackageVersion.0"
             description = "OpenTogether desktop broadcaster"
             vendor = "OpenTogether"
         }
